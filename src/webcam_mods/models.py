@@ -4,7 +4,14 @@ import hashlib
 import os
 from pathlib import Path
 import tempfile
+import time
 from urllib.request import urlopen
+
+from webcam_mods.doctor import Check, SetupError, setup_error
+
+# offline first runs would otherwise retry the download on every frame
+RETRY_SECONDS = 30.0
+_failures: dict[str, tuple[float, SetupError]] = {}
 
 _MODELS = {
     "selfie_segmenter": (
@@ -51,9 +58,32 @@ def model_path(name: str) -> Path:
     cached = cached_path(name)
     if cached is not None:
         return cached
+    failure = _failures.get(name)
+    if failure is not None and time.monotonic() - failure[0] < RETRY_SECONDS:
+        raise failure[1]
     url, expected_hash = _MODELS[name]
     path = cache_dir() / f"{name}{Path(url).suffix}"
-    cache_dir().mkdir(parents=True, exist_ok=True)
+    try:
+        path = _download(name, url, expected_hash, path)
+    except OSError as error:
+        reason = getattr(error, "reason", None) or error
+        failed = setup_error(
+            Check(
+                "models",
+                "fail",
+                f"could not download the {name} model ({reason})",
+                f"connect to the internet and retry; models download once into "
+                f"{cache_dir()}",
+            )
+        )
+        _failures[name] = (time.monotonic(), failed)
+        raise failed from error
+    _failures.pop(name, None)
+    return path
+
+
+def _download(name: str, url: str, expected_hash: str, path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
     temp_path = None
     try:
         with urlopen(url, timeout=30) as response:

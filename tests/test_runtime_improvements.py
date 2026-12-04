@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 
 from webcam_mods import models
+from webcam_mods.doctor import SetupError
 from webcam_mods.frame_producer import FrameProducer, WorkerShutdownTimeout
 from webcam_mods.input.input import FrameInput
 from webcam_mods.mods.person_segmentation import apply_alpha_mask
@@ -19,6 +20,10 @@ from webcam_mods.mods.video_mods import brighten
 from webcam_mods.session import Command
 from webcam_mods.timing import FramePacer
 from webcam_mods.utils.cli_input import StdinControls
+
+
+def _raise_download_failed() -> bytes:
+    raise OSError("download failed")
 
 
 class RuntimeImprovementTests(unittest.TestCase):
@@ -209,7 +214,9 @@ class RuntimeImprovementTests(unittest.TestCase):
         response = Mock()
         response.__enter__ = Mock(return_value=response)
         response.__exit__ = Mock(return_value=False)
-        response.read.side_effect = [b"partial", OSError("download failed")]
+        response.read.side_effect = lambda size: (
+            b"partial" if response.read.call_count % 2 else _raise_download_failed()
+        )
         with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
             stack.enter_context(
                 patch.dict(
@@ -219,8 +226,21 @@ class RuntimeImprovementTests(unittest.TestCase):
             )
             stack.enter_context(patch.dict("os.environ", {"XDG_CACHE_HOME": directory}))
             stack.enter_context(patch.object(models, "urlopen", return_value=response))
-            with self.assertRaisesRegex(OSError, "download failed"):
+            stack.enter_context(patch.dict(models._failures, clear=True))
+            with self.assertRaisesRegex(SetupError, "download failed.*fix: connect"):
                 models.model_path("test")
             self.assertEqual(
                 list((Path(directory) / "webcam-mods/models").iterdir()), []
             )
+            # repeated frames reuse the failure instead of hitting the network
+            with self.assertRaisesRegex(SetupError, "download failed"):
+                models.model_path("test")
+            self.assertEqual(response.read.call_count, 2)
+            with patch.object(
+                models.time,
+                "monotonic",
+                return_value=models.time.monotonic() + models.RETRY_SECONDS + 1,
+            ):
+                with self.assertRaisesRegex(SetupError, "download failed"):
+                    models.model_path("test")
+            self.assertEqual(response.read.call_count, 4)
