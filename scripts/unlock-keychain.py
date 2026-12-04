@@ -4,6 +4,7 @@
 usage: unlock-keychain.py KEYCHAIN PASS_FILE
 `security unlock-keychain -p` leaks the password into ps; this calls SecKeychainUnlock instead
 """
+
 import ctypes
 import sys
 from pathlib import Path
@@ -13,7 +14,12 @@ def unlock(keychain: str, pass_file: str) -> int:
     sec = ctypes.CDLL("/System/Library/Frameworks/Security.framework/Security")
     sec.SecKeychainOpen.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p)]
     sec.SecKeychainOpen.restype = ctypes.c_int32
-    sec.SecKeychainUnlock.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_char_p, ctypes.c_bool]
+    sec.SecKeychainUnlock.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_uint32,
+        ctypes.c_char_p,
+        ctypes.c_bool,
+    ]
     sec.SecKeychainUnlock.restype = ctypes.c_int32
     ref = ctypes.c_void_p()
     status = sec.SecKeychainOpen(keychain.encode(), ctypes.byref(ref))
@@ -31,5 +37,7 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     status = unlock(sys.argv[1], sys.argv[2])
     if status != 0:
-        reason = {-25293: "wrong password", -25294: "keychain not found"}.get(status, f"OSStatus {status}")
+        reason = {-25293: "wrong password", -25294: "keychain not found"}.get(
+            status, f"OSStatus {status}"
+        )
         sys.exit(f"unlock failed: {reason}")
