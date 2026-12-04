@@ -40,6 +40,12 @@ example `sudo modprobe v4l2loopback devices=1 exclusive_caps=1 video_nr=10
 card_label="v4l2-cam"`. Existing device use may prevent module changes; the app
 does not unload modules or terminate other video processes.
 
+Check the setup with `webcam_mods doctor`. It checks camera access, OBS Virtual
+Camera (macOS) or the v4l2loopback module and device (Linux), platform bindings
+and the model cache, and prints one fix line per failure. Commands that cannot
+open the virtual camera print the same fix and exit non-zero; fixes match the
+install method (Homebrew, uv tool or checkout).
+
 ## Use
 
 ```sh
@@ -48,6 +54,7 @@ webcam_mods track-face --blur
 webcam_mods bg-swap /path/to/background.jpg
 webcam_mods crop-cam --output preview
 webcam_mods list-cameras --capture-backend avfoundation
+webcam_mods doctor
 ```
 
 Common options work before or after commands; command-side values override root

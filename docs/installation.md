@@ -29,6 +29,7 @@ Camera output still needs OBS Virtual Camera on macOS/Windows or v4l2loopback on
 Linux. See [virtual camera setup](../README.md#install). Preview output needs
 no virtual camera. Camera and screen capture require OS permissions as usual.
 Models download on first use into `~/.cache/webcam-mods/models` (or `$XDG_CACHE_HOME`).
+`webcam_mods doctor` checks these pieces and prints the fix for each failure.
 
 ## Develop from the checkout
 

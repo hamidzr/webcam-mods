@@ -42,6 +42,9 @@ class WebcamMods < Formula
 
       Try it without OBS:
         webcam_mods bg-blur --output preview
+
+      Check camera, OBS and model setup:
+        webcam_mods doctor
     EOS
   end
 
