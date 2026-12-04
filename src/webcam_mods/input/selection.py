@@ -35,9 +35,11 @@ def prepare_camera_selection(ctx: Context, *, explicit: bool) -> None:
     try:
         cameras = camera_inventory(common.capture)
     except ImportError:
+        from webcam_mods.doctor import extra_fix
+
         typer.echo(
-            "Camera picker unavailable; install macOS extras with "
-            "uv sync --extra macos. Using configured camera index.",
+            f"Camera picker unavailable; {extra_fix('macos')}. "
+            "Using configured camera index.",
             err=True,
         )
         return

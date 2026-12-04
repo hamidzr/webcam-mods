@@ -62,8 +62,15 @@ def default_frame_output(
         except ModuleNotFoundError as error:
             if error.name not in ("v4l2", "inotify_simple"):
                 raise
-            raise RuntimeError(
-                "Linux virtual camera requires uv sync --extra linux"
+            from webcam_mods.doctor import Check, extra_fix, setup_error
+
+            raise setup_error(
+                Check(
+                    "virtual camera",
+                    "fail",
+                    f"Linux bindings missing ({error.name})",
+                    extra_fix("linux"),
+                )
             ) from error
 
         return V4l2Cam(**options)

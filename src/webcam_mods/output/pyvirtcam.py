@@ -21,13 +21,18 @@ class PyVirtualCam(FrameOutput):
         self.cam: pyvirtualcam.Camera | None = None
 
     def setup(self) -> AdapterMetadata:
-        self.cam = pyvirtualcam.Camera(
-            width=self.width,
-            height=self.height,
-            fps=self.fps,
-            fmt=PixelFormat.BGR,
-            print_fps=False,
-        )
+        try:
+            self.cam = pyvirtualcam.Camera(
+                width=self.width,
+                height=self.height,
+                fps=self.fps,
+                fmt=PixelFormat.BGR,
+                print_fps=False,
+            )
+        except RuntimeError as error:
+            from webcam_mods.doctor import obs_open_error
+
+            raise obs_open_error(error) from error
         self.cam.__enter__()
         return {
             "device": self.cam.device,

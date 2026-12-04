@@ -147,6 +147,8 @@ def _run(
 
         from webcam_mods.frame_producer import WorkerShutdownTimeout
 
+        from webcam_mods.doctor import SetupError
+
         processing_resources = resources.pop_all()
         try:
             live_loop(
@@ -162,6 +164,11 @@ def _run(
         except WorkerShutdownTimeout:
             # worker retains cleanup ownership until its in-flight call returns
             raise
+        except SetupError as error:
+            processing_resources.close()
+            typer.echo(f"Error: {error}", err=True)
+            typer.echo("Run webcam_mods doctor to check the whole setup.", err=True)
+            raise typer.Exit(1) from None
         except BaseException:
             processing_resources.close()
             raise
@@ -489,8 +496,10 @@ def list_cameras(ctx: typer.Context) -> None:
 
         cameras = camera_inventory(_common(ctx).capture)
     except ImportError as error:
+        from webcam_mods.doctor import extra_fix
+
         raise typer.BadParameter(
-            "list-cameras requires uv sync --extra macos"
+            f"list-cameras needs the macOS camera bindings; {extra_fix('macos')}"
         ) from error
     if not cameras:
         typer.echo("No cameras found.")
@@ -503,6 +512,19 @@ def list_cameras(ctx: typer.Context) -> None:
         typer.echo(f"{label}: {camera.name}")
         for capture_format in camera.formats:
             typer.echo(f"  {capture_format}")
+
+
+@app.command(cls=SharedOptionsCommand, rich_help_panel="Utilities")
+def doctor(ctx: typer.Context) -> None:
+    """Check camera, virtual camera, platform bindings and models; print fixes."""
+    from webcam_mods.doctor import format_checks, run_checks
+
+    common = _common(ctx)
+    checks = run_checks(common.settings or load_settings())
+    for line in format_checks(checks):
+        typer.echo(line)
+    if any(check.status == "fail" for check in checks):
+        raise typer.Exit(1)
 
 
 @app.command(cls=SharedOptionsCommand, rich_help_panel="Profiles")
@@ -761,7 +783,11 @@ def common(
         if sys.platform != "darwin":
             raise typer.BadParameter("native backends require macOS")
         if any(importlib.util.find_spec(name) is None for name in native_modules):
-            raise typer.BadParameter("native backends require uv sync --extra macos")
+            from webcam_mods.doctor import extra_fix
+
+            raise typer.BadParameter(
+                f"native backends need the macOS bindings; {extra_fix('macos')}"
+            )
     ctx.obj = Common(
         freeze_on_error,
         controls,

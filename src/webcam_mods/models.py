@@ -26,22 +26,38 @@ _MODELS = {
 }
 
 
-def model_path(name: str) -> Path:
-    """Return a verified local model, downloading it once when absent."""
-    url, expected_hash = _MODELS[name]
+def cache_dir() -> Path:
     cache_root = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
-    cache_dir = cache_root / "webcam-mods" / "models"
-    path = cache_dir / f"{name}{Path(url).suffix}"
+    return cache_root / "webcam-mods" / "models"
+
+
+def model_names() -> tuple[str, ...]:
+    return tuple(_MODELS)
+
+
+def cached_path(name: str) -> Path | None:
+    """Return the verified cached model without downloading it."""
+    url, expected_hash = _MODELS[name]
+    path = cache_dir() / f"{name}{Path(url).suffix}"
     if path.is_file():
         with path.open("rb") as cached:
             if hashlib.file_digest(cached, "sha256").hexdigest() == expected_hash:
                 return path
+    return None
 
-    cache_dir.mkdir(parents=True, exist_ok=True)
+
+def model_path(name: str) -> Path:
+    """Return a verified local model, downloading it once when absent."""
+    cached = cached_path(name)
+    if cached is not None:
+        return cached
+    url, expected_hash = _MODELS[name]
+    path = cache_dir() / f"{name}{Path(url).suffix}"
+    cache_dir().mkdir(parents=True, exist_ok=True)
     temp_path = None
     try:
         with urlopen(url, timeout=30) as response:
-            with tempfile.NamedTemporaryFile(dir=cache_dir, delete=False) as temp:
+            with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temp:
                 temp_path = Path(temp.name)
                 digest = hashlib.sha256()
                 while content := response.read(64 * 1024):

@@ -32,11 +32,16 @@ def resolve_backend(backend: CaptureBackend = "auto") -> ResolvedBackend:
             raise ValueError("AVFoundation capture requires macOS")
         return "opencv"
     if any(importlib.util.find_spec(name) is None for name in NATIVE_MODULES):
+        from webcam_mods.doctor import extra_fix
+
         if backend == "avfoundation":
-            raise ValueError("AVFoundation capture requires uv sync --extra macos")
+            raise ValueError(
+                f"AVFoundation capture needs the macOS bindings; {extra_fix('macos')}"
+            )
         logger.warning(
             "Native camera bindings unavailable; auto capture uses OpenCV. "
-            "Install with uv sync --extra macos for stable native capture."
+            "For stable native capture, {}",
+            extra_fix("macos"),
         )
         return "opencv"
     return "avfoundation"

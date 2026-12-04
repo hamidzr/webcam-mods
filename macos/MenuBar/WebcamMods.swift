@@ -891,6 +891,13 @@ final class SessionModel: ObservableObject {
     }
     var buildDate: String { Bundle.main.object(forInfoDictionaryKey: "BuildDate") as? String ?? "unknown" }
 
+    // Homebrew cask runs the formula's runtime; source builds reference the uv tool
+    static func reinstallHint(runtime: String) -> String {
+        runtime.contains("/Cellar/") || runtime.hasPrefix("/opt/homebrew/") || runtime.hasPrefix("/usr/local/")
+            ? "Run brew reinstall latentbyte/tap/webcam-mods"
+            : "Run just install from the webcam-mods checkout, then rebuild the menu app"
+    }
+
     func connect() {
         guard process == nil, !Self.snapshotMode else { return }
         workerGeneration += 1
@@ -900,8 +907,9 @@ final class SessionModel: ObservableObject {
                 throw failure("Python runtime missing. Rebuild app with macos/build-menu-app.sh.")
             }
             let runtime = try String(contentsOf: runtimeURL, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+            let reinstall = Self.reinstallHint(runtime: runtime)
             guard FileManager.default.isExecutableFile(atPath: runtime) else {
-                throw failure("Python runtime unavailable. Run just install, then rebuild menu app.")
+                throw failure("Python runtime unavailable. \(reinstall), then reopen the app.")
             }
             let helper = Process()
             helper.executableURL = URL(fileURLWithPath: runtime)
@@ -936,11 +944,11 @@ final class SessionModel: ObservableObject {
                     self.outputBuffer.removeAll()
                     let callbacks = self.pending.values
                     self.pending.removeAll()
-                    for callback in callbacks { callback(.failure(self.failure("Worker exited. Reconnect worker; run just install if this repeats."))) }
+                    for callback in callbacks { callback(.failure(self.failure("Worker exited. Reconnect worker; if this repeats, \(reinstall.prefix(1).lowercased() + reinstall.dropFirst())."))) }
                     if self.quitting { NSApp.reply(toApplicationShouldTerminate: true); NSApp.terminate(nil) }
                     else if helper.terminationStatus != 0 {
                         self.state = "error"
-                        self.error = self.error ?? "Worker exited (\(helper.terminationStatus)). Run just install, then reopen app."
+                        self.error = self.error ?? "Worker exited (\(helper.terminationStatus)). \(reinstall), then reopen the app."
                     } else { self.state = "idle" }
                 }
             }
@@ -1172,6 +1180,9 @@ final class SessionModel: ObservableObject {
         let request = try JSONSerialization.jsonObject(with: bytes) as? [String: Any]
         try check(request?["method"] as? String == "status", "Request method serialization")
         try check(request?["id"] as? Int == 1, "Request identifier serialization")
+        try check(reinstallHint(runtime: "/opt/homebrew/opt/webcam-mods/libexec/bin/python").contains("brew reinstall"), "Homebrew reinstall hint")
+        try check(!reinstallHint(runtime: "/opt/homebrew/opt/webcam-mods/libexec/bin/python").contains("just"), "Homebrew hint avoids dev tools")
+        try check(reinstallHint(runtime: "/Users/test/.local/share/uv/tools/webcam-mods/bin/python").contains("just install"), "Source reinstall hint")
         model.consume(Data("{\"id\":1,\"result\":{\"state\":\"idle\"}}".utf8))
         try check(result == nil, "Partial response must wait for newline")
         model.consume(Data("\n{\"event\":\"status\",\"data\":{\"state\":\"running\"}}\n".utf8))

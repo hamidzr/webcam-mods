@@ -37,11 +37,41 @@ class V4l2Cam(FrameOutput):
         self.on_demand = MonitorFile(Path(self.device))
 
     def setup(self) -> AdapterMetadata:
+        from webcam_mods.doctor import (
+            Check,
+            loopback_access_fix,
+            loopback_device_fix,
+            loopback_fix,
+            loopback_loaded,
+            setup_error,
+        )
+
         if not os.path.exists(self.device):
-            raise FileNotFoundError(
-                "error: v4l2loopback device does not exist at", self.device
+            loaded = loopback_loaded()
+            raise setup_error(
+                Check(
+                    "virtual camera",
+                    "fail",
+                    f"{self.device} does not exist"
+                    + ("" if loaded else "; v4l2loopback not loaded"),
+                    (
+                        loopback_device_fix(self.device)
+                        if loaded
+                        else loopback_fix(self.device)
+                    ),
+                )
             )
-        self.dev = open(self.device, "wb")
+        try:
+            self.dev = open(self.device, "wb")
+        except PermissionError as error:
+            raise setup_error(
+                Check(
+                    "virtual camera",
+                    "fail",
+                    f"{self.device} not writable",
+                    loopback_access_fix(self.device),
+                )
+            ) from error
         req, format = prep_v4l2_descriptor(self.width, self.height, 3)
         fcntl.ioctl(self.dev, req, format)
         self.on_demand.setup()
