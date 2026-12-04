@@ -22,6 +22,14 @@ class SetupError(RuntimeError):
     """A missing install piece; the message is the user-facing fix."""
 
 
+class CameraAccessError(PermissionError, SetupError):
+    """Camera permission denied or never answered."""
+
+
+class CameraOpenError(FileNotFoundError, SetupError):
+    """The selected camera could not be opened."""
+
+
 @dataclass(frozen=True)
 class Check:
     name: str
@@ -47,6 +55,24 @@ def extra_fix(extra: Literal["macos", "linux"]) -> str:
     if method == "checkout":
         return f"from the checkout run: uv sync --extra {extra}"
     return "reinstall from the webcam-mods checkout: just install"
+
+
+def camera_access_fix() -> str:
+    return (
+        "allow it in System Settings > Privacy & Security > Camera, then "
+        "restart the terminal or app"
+    )
+
+
+def camera_open_fix() -> str:
+    return (
+        "close other apps using the camera, or pick another with --input-device "
+        "(webcam_mods list-cameras on macOS)"
+    )
+
+
+def message(check: Check) -> str:
+    return f"{check.name}: {check.detail}; fix: {check.fix}"
 
 
 def obs_fix() -> str:
@@ -162,8 +188,7 @@ def _macos_camera_check() -> Check:
             "camera",
             "fail",
             "camera access denied for this terminal or app",
-            "allow it in System Settings > Privacy & Security > Camera, then "
-            "restart the terminal or app",
+            camera_access_fix(),
         )
     cameras = [
         camera for camera in camera_inventory("auto") if camera.excluded_reason is None
@@ -294,7 +319,7 @@ def format_checks(checks: list[Check]) -> list[str]:
 
 
 def setup_error(check: Check) -> SetupError:
-    return SetupError(f"{check.name}: {check.detail}; fix: {check.fix}")
+    return SetupError(message(check))
 
 
 def obs_open_error(error: Exception) -> SetupError:

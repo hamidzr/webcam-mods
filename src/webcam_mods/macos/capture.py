@@ -11,6 +11,7 @@ from numpy.typing import NDArray
 from webcam_mods.settings import load_settings
 from webcam_mods.input.input import AdapterMetadata, FrameInput
 from webcam_mods.macos.availability import camera_unavailable_reason, lid_closed
+from webcam_mods.doctor import CameraAccessError, Check, camera_access_fix, message
 
 _delegate_class: Any = None
 CAPTURE_FPS_TOLERANCE = 0.01
@@ -300,8 +301,15 @@ class AVFoundationCamera(FrameInput):
                 av.AVMediaTypeVideo, permission
             )
             if not granted.wait(self.timeout):
-                raise TimeoutError(
-                    "camera permission timed out; allow Camera access for the terminal/app"
+                raise CameraAccessError(
+                    message(
+                        Check(
+                            "camera",
+                            "fail",
+                            "camera permission prompt was not answered",
+                            camera_access_fix(),
+                        )
+                    )
                 )
             status = (
                 av.AVAuthorizationStatusAuthorized
@@ -309,8 +317,15 @@ class AVFoundationCamera(FrameInput):
                 else av.AVAuthorizationStatusDenied
             )
         if status != av.AVAuthorizationStatusAuthorized:
-            raise PermissionError(
-                "camera access denied; enable this terminal/app in System Settings > Privacy & Security > Camera"
+            raise CameraAccessError(
+                message(
+                    Check(
+                        "camera",
+                        "fail",
+                        "camera access denied for this terminal or app",
+                        camera_access_fix(),
+                    )
+                )
             )
 
         if _delegate_class is None:

@@ -128,7 +128,23 @@ class Webcam(FrameInput):
             if self._stop.wait(2):
                 raise RuntimeError("camera startup cancelled")
         if open_rv is None:
-            raise FileNotFoundError("failed to open video input device")
+            from webcam_mods.doctor import (
+                CameraOpenError,
+                Check,
+                camera_open_fix,
+                message,
+            )
+
+            raise CameraOpenError(
+                message(
+                    Check(
+                        "camera",
+                        "fail",
+                        f"failed to open video input device #{self.device_index}",
+                        camera_open_fix(),
+                    )
+                )
+            )
         cap, _, _, _ = open_rv
         self.cap = cap
         try:

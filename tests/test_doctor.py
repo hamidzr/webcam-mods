@@ -203,6 +203,27 @@ class VirtualCameraErrorsTest(unittest.TestCase):
                 output.setup()
 
 
+class CameraErrorsTest(unittest.TestCase):
+    def test_unopenable_camera_names_device_and_fix(self) -> None:
+        from webcam_mods.input.video_dev import Webcam
+
+        camera = Webcam(settings=StartupSettings(video_in=2))
+        with (
+            patch("webcam_mods.input.video_dev.open_video_capture", return_value=None),
+            patch.object(camera._stop, "wait", return_value=False),
+        ):
+            with self.assertRaises(doctor.CameraOpenError) as raised:
+                camera.setup()
+        self.assertIsInstance(raised.exception, FileNotFoundError)
+        self.assertIn("device #2", str(raised.exception))
+        self.assertIn("--input-device", str(raised.exception))
+
+    def test_camera_access_error_stays_a_permission_error(self) -> None:
+        error = doctor.CameraAccessError("camera: denied; fix: allow")
+        self.assertIsInstance(error, PermissionError)
+        self.assertIsInstance(error, SetupError)
+
+
 class DoctorCliTest(HeadlessCliTestCase):
     def test_doctor_exits_nonzero_on_failure(self) -> None:
         checks = [
@@ -240,6 +261,21 @@ class DoctorCliTest(HeadlessCliTestCase):
         self.assertIn("webcam_mods doctor", result.output)
         self.assertNotIn("Traceback", result.output)
         effects.return_value.close.assert_called_once()
+
+    def test_denied_camera_prints_fix_not_traceback(self) -> None:
+        denied = doctor.CameraAccessError(
+            doctor.message(
+                Check("camera", "fail", "denied", doctor.camera_access_fix())
+            )
+        )
+        with (
+            patch.object(entry, "live_loop", side_effect=denied),
+            patch("webcam_mods.session.Config", return_value=Config(path=None)),
+        ):
+            result = CliRunner().invoke(entry.app, ["--no-controls", "test-loop"])
+        self.assertEqual(result.exit_code, 1, result.output)
+        self.assertIn("Privacy & Security > Camera", result.output)
+        self.assertNotIn("Traceback", result.output)
 
     def test_real_loop_reports_obs_fix_when_virtual_camera_fails(self) -> None:
         import numpy as np
