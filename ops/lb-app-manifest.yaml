@@ -1,0 +1,75 @@
+apiVersion: services.latentbyte.com/v1alpha1
+kind: App
+metadata:
+  slug: webcam_mods
+  displayName: Webcam Mods
+spec:
+  environment: prod
+  # catalog product only: Homebrew CLI and menu app, no hosted app, auth or database
+  product:
+    title: "Webcam Mods (macOS and Linux Virtual Camera)"
+    coolName: Webcam Mods
+    status: public
+    gitRepoUrl: https://github.com/hamidzr/webcam-mods
+    audiences:
+      - creators
+      - remote-workers
+    tagline: Face tracking, background removal and zoom for any webcam
+    description: |-
+      Webcam Mods adds face tracking, background blur or replacement, crop and zoom to a virtual camera on macOS and Linux. Free and open source.
+
+      ## Features
+
+      - Face tracking that keeps you framed, with adjustable zoom, framing and smoothing
+      - Background blur, background image replacement or green screen keying
+      - Crop, brightness and mirror controls, plus screen sharing as a camera source
+      - Bounded recording and replay of short clips
+      - Preview window or virtual camera output (OBS Virtual Camera on macOS, v4l2loopback on Linux)
+      - Optional native macOS menu bar app with saved profiles
+
+      ## Who it's for
+
+      Anyone who wants better framing and cleaner backgrounds in video calls. Use the `webcam_mods` command line tool, or the macOS app if you prefer a window and menu bar controls.
+
+      ## Install
+
+      On Apple silicon Macs (macOS 13 or newer), install with [Homebrew](https://brew.sh):
+
+      ```sh
+      brew install latentbyte/tap/webcam-mods
+      brew install --cask latentbyte/tap/webcam-mods-app
+      ```
+
+      The first command installs the `webcam_mods` command line tool; the second adds the optional menu bar app. Intel Macs are not supported.
+
+      Then install OBS 30 or newer (`brew install --cask obs`), open it, click Start Virtual Camera once to enable its camera extension, and quit OBS. Webcam Mods sends video to OBS Virtual Camera; pick that camera in your call app. To try it without OBS, run `webcam_mods bg-blur --output preview`.
+
+      On Linux, or to build from source, install [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/), clone the repository and run `just install`, then `webcam_mods --help`. Linux needs a v4l2loopback device, which you load yourself, for example `sudo modprobe v4l2loopback devices=1 exclusive_caps=1 video_nr=10 card_label="v4l2-cam"`.
+
+      ## Privacy
+
+      Video is processed on your own machine. Models are downloaded once on first use and cached locally.
+
+      [Source code on GitHub](https://github.com/hamidzr/webcam-mods) | [Installation guide](https://github.com/hamidzr/webcam-mods/blob/master/docs/installation.md)
+
+      ## FAQ
+
+      ### Does Webcam Mods work on Windows?
+
+      Not officially. The project says Windows adapters exist, but Windows installation and hardware behavior are unverified, and its automated checks run only on Ubuntu and macOS.
+
+      ### Do I need OBS to use Webcam Mods?
+
+      On macOS, yes, for virtual camera output: install OBS 30 or newer, start its Virtual Camera once to enable the camera extension, then stop it and close OBS. Linux uses a v4l2loopback device instead, which you load yourself with `modprobe`. The preview window output needs neither.
+
+      ### Which video call apps does it work with?
+
+      Webcam Mods sends its output to OBS Virtual Camera on macOS or to a v4l2loopback device (`/dev/video10` by default) on Linux, and you select that camera in the app you are using. The project does not publish a list of tested apps, and it notes that reception in conferencing apps is not yet covered by its checks.
+
+      ### Does my video leave my computer?
+
+      Webcam Mods has no code that uploads video: frames are captured, processed and sent to the preview window or virtual camera on your machine, and the app you pick that camera in then handles it as usual. Its only network request downloads MediaPipe model files on first use, checks them against fixed SHA-256 checksums and caches them in `~/.cache/webcam-mods/models`. From a source checkout, `just models` fetches them ahead of time.
+
+      ### Does it use the GPU?
+
+      On Apple Silicon Macs it bundles a Metal-enabled MediaPipe build and, on first use of each model, benchmarks GPU against CPU, using the GPU only if it is more than 5% faster in every round. Other platforms run the models on the CPU.
