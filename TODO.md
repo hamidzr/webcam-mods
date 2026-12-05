@@ -9,9 +9,10 @@ Current supported behavior: [current state](docs/current-state.md).
   `pyvirtualcam` dependency gone first: write our own OBS Virtual Camera sink
   (CoreMediaIO, macOS) and v4l2 output. External contributions are already
   replaced (`HOTKEYS`, 0.4.0).
-- First Homebrew release (0.4.0): tag, `just dist-app`, tap release upload,
-  formula and cask in `latentbyte/homebrew-tap`. Then verify on a clean Mac
-  that camera grants survive `brew upgrade --cask`.
+- Homebrew 0.4.1 release (0.4.0 predates `doctor`): tag `v0.4.1` from the
+  version-bump commit, `just dist-app`, tap release upload, formula and cask in
+  `latentbyte/homebrew-tap`. Then verify on a clean Mac that `webcam_mods doctor`
+  labels the install Homebrew and camera grants survive `brew upgrade --cask`.
 
 ## Deferred acceptance
 

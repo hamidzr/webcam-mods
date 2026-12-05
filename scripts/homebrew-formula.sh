@@ -50,6 +50,8 @@ class WebcamMods < Formula
 
   test do
     assert_match "Usage", shell_output("#{bin}/webcam_mods --help")
+    # README setup points users at doctor, so a stale build without it must fail
+    assert_match "Usage", shell_output("#{bin}/webcam_mods doctor --help")
     system libexec/"bin/python", "-c", "import webcam_mods.control, cv2, mediapipe, pyvirtualcam"
   end
 end
