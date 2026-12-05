@@ -1,6 +1,6 @@
 # Improvement plan
 
-Updated 2026-10-06. Preserve Python processing, existing CLI commands, macOS/Linux
+Updated 2026-12-05. Preserve Python processing, existing CLI commands, macOS/Linux
 adapters and OBS output. Prefer bounded changes supported by concrete defects.
 
 ## First-run and install round (2026-12-05)
