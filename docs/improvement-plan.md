@@ -3,6 +3,29 @@
 Updated 2026-10-06. Preserve Python processing, existing CLI commands, macOS/Linux
 adapters and OBS output. Prefer bounded changes supported by concrete defects.
 
+## First-run and install round (2026-12-05)
+
+Scope: Homebrew install to first virtual camera, first-run errors, install docs.
+Checked: the tap formula's build steps replayed on master source (locked deps,
+vendored MediaPipe wheel, imports, `--help`), model download into an empty cache
+(4 models, 13 s), `doctor` with no OBS and an empty cache, `just e2e`, and every
+README command option.
+
+| # | Finding | Lens | Evidence | Status |
+| --- | --- | --- | --- | --- |
+| 1 | macOS CI failed: the virtual camera failure test depended on host OBS | reliability | `tests/test_lifecycle.py`; fake `systemextensionsctl` with no OBS reproduced 1 of 742 failing | done a5f158e |
+| 2 | `share-screen --select` without `select-region` told users to install it from the maintainer's private `~/scripts/compat` | ui-ux | `src/webcam_mods/input/screen.py` `sharing_helper` | done 5df1ac0 |
+
+Below the cutline:
+
+1. Homebrew is at 0.4.0, from before `doctor`, the install-aware setup errors and
+   the offline model error, but the README tells users to run `webcam_mods doctor`.
+   Recommended: cut 0.4.1 (tag, `just dist-app`, tap formula and cask).
+2. `select-region` is not distributed, so `--select` only works for the maintainer.
+   Recommended: publish or bundle the helper, or document `--select` as
+   maintainer-only. The menu app's Source > Screen already works without it.
+3. Not verified: a camera run on a Mac without OBS, and a fresh Linux install.
+
 ## Completed implementation and remaining acceptance
 
 | Priority | Implemented work | Evidence / remaining acceptance |
