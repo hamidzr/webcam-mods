@@ -319,6 +319,29 @@ class CliTests(HeadlessCliTestCase):
                 if options:
                     picker.assert_not_called()
 
+    def test_screen_picker_without_helper_names_coordinates_not_dev_tools(
+        self,
+    ) -> None:
+        with (
+            patch.object(entry.sys, "platform", "darwin"),
+            patch("webcam_mods.input.screen.sys.platform", "darwin"),
+            patch("webcam_mods.input.screen.shutil.which", return_value=None),
+            patch.object(entry, "_run") as run,
+        ):
+            result = CliRunner().invoke(
+                entry.app,
+                ["share-screen", "--select", "area"],
+                env={"COLUMNS": "200"},
+            )
+        output = strip_ansi(result.output)
+        self.assertEqual(result.exit_code, 2, output)
+        self.assertNotIsInstance(result.exception, ValueError)
+        self.assertIn("select-region", output)
+        self.assertIn("--left/--top/--width/--height", output)
+        self.assertNotIn("~/scripts", output)
+        self.assertNotIn("just install", output)
+        run.assert_not_called()
+
     def test_screen_default_region_and_legacy_gui_alias(self) -> None:
         with patch.object(entry, "_run") as run:
             result = CliRunner().invoke(

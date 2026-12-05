@@ -12,6 +12,7 @@ from webcam_mods.input.screen import (
     ScreenBorder,
     ScreenSelection,
     select_screen_region,
+    sharing_helper,
 )
 from webcam_mods.loopback import live_loop
 from webcam_mods.utils.video import Frame
@@ -102,6 +103,26 @@ class ScreenSelectionTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     select_screen_region(ScreenSelection.area)
                 run.assert_not_called()
+
+
+class SharingHelperTest(unittest.TestCase):
+    def test_missing_or_outdated_helper_points_to_coordinates(self) -> None:
+        outdated = Mock(returncode=0, stdout="select\n")
+        for which, run in (
+            (None, None),
+            ("/opt/bin/select-region", outdated),
+        ):
+            with (
+                self.subTest(which=which),
+                patch("webcam_mods.input.screen.shutil.which", return_value=which),
+                patch("webcam_mods.input.screen.subprocess.run", return_value=run),
+                self.assertRaises(ValueError) as raised,
+            ):
+                sharing_helper()
+            message = str(raised.exception)
+            self.assertIn("--left/--top/--width/--height", message)
+            self.assertNotIn("~/scripts", message)
+            self.assertNotIn("just", message)
 
 
 class ScreenBorderTest(unittest.TestCase):

@@ -23,12 +23,21 @@ class ScreenSelection(str, Enum):
     visible = "visible"
 
 
+# select-region is a separate helper, not shipped with webcam-mods
+COORDINATES = "--left/--top/--width/--height"
+
+
 def sharing_helper() -> str:
     executable = shutil.which("select-region")
     if executable is None:
         raise ValueError(
-            "install select-region from ~/scripts/compat with just install"
+            "--select needs the select-region helper on PATH, which is not "
+            f"bundled with webcam-mods; pass {COORDINATES} instead"
         )
+    outdated = (
+        f"select-region at {executable} lacks --border-points; update it, "
+        f"or pass {COORDINATES} instead"
+    )
     try:
         capabilities = subprocess.run(
             [executable, "--capabilities"],
@@ -38,14 +47,12 @@ def sharing_helper() -> str:
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as error:
-        raise ValueError(
-            "update select-region from ~/scripts/compat with just install"
-        ) from error
+        raise ValueError(outdated) from error
     if (
         capabilities.returncode != 0
         or "border-points" not in capabilities.stdout.split()
     ):
-        raise ValueError("update select-region from ~/scripts/compat with just install")
+        raise ValueError(outdated)
     return executable
 
 

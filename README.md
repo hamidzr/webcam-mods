@@ -132,7 +132,7 @@ webcam_mods share-screen --select area --output virtual-cam --no-controls
 
 Explicit coordinates use `--left`, `--top`, `--width`, `--height`; negative
 coordinates support other displays. macOS `--select area|screen|visible` requires
-`select-region` on PATH (installed separately from `~/scripts/compat`). Selection
+`select-region` on PATH (a separate helper, not bundled). Selection
 cannot combine with coordinates. Area selection fits output aspect ratio; a
 click-through border follows later crop changes. `--no-border` hides it.
 Screen runs use fresh crop state, MSS capture and the same output/control path.
