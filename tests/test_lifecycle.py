@@ -9,6 +9,7 @@ import types
 
 import numpy as np
 
+from webcam_mods import doctor
 from webcam_mods.input.input import FrameInput, FrameOutput
 from webcam_mods.loopback import live_loop
 from webcam_mods.input.video_dev import (
@@ -220,13 +221,20 @@ class AdapterCleanupTest(unittest.TestCase):
 
     def test_virtual_camera_constructor_failure_preserves_error(self) -> None:
         camera = PyVirtualCam()
-        with patch(
-            "webcam_mods.output.pyvirtcam.pyvirtualcam.Camera",
-            side_effect=RuntimeError("missing OBS"),
+        original = RuntimeError("missing OBS")
+        # pin the extension state so the result does not depend on host OBS
+        with (
+            patch(
+                "webcam_mods.output.pyvirtcam.pyvirtualcam.Camera",
+                side_effect=original,
+            ),
+            patch.object(doctor, "obs_extension_state", return_value="unknown"),
         ):
-            with self.assertRaisesRegex(RuntimeError, "missing OBS"):
+            with self.assertRaisesRegex(doctor.SetupError, "missing OBS") as raised:
                 with camera:
                     self.fail("failed setup entered context")
+        self.assertIs(raised.exception.__cause__, original)
+        self.assertFalse(camera.is_setup())
         camera.teardown()
 
     def test_virtual_camera_teardown_is_idempotent(self) -> None:
