@@ -2,6 +2,7 @@
 set -eu
 # render the latentbyte/homebrew-tap formula for a tagged source release
 # usage: scripts/homebrew-formula.sh VERSION [TARBALL_URL] > Formula/webcam-mods.rb
+# brew scans the version from the url, so TARBALL_URL must carry it (as v$VERSION.tar.gz does)
 VERSION=${1:?usage: $0 VERSION [TARBALL_URL]}
 URL=${2:-https://github.com/hamidzr/webcam-mods/archive/refs/tags/v$VERSION.tar.gz}
 SHA256=$(curl -fsSL "$URL" | shasum -a 256 | cut -d' ' -f1)
@@ -10,7 +11,6 @@ class WebcamMods < Formula
   desc "Face tracking, background blur and replacement for a virtual camera"
   homepage "https://latentbyte.com/products/webcam-mods"
   url "$URL"
-  version "$VERSION"
   sha256 "$SHA256"
   license "GPL-2.0-only"
 

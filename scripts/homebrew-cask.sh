@@ -4,7 +4,9 @@ set -eu
 # usage: scripts/homebrew-cask.sh VERSION ZIP_PATH [ZIP_URL] > Casks/webcam-mods-app.rb
 VERSION=${1:?usage: $0 VERSION ZIP_PATH [ZIP_URL]}
 ZIP=${2:?usage: $0 VERSION ZIP_PATH [ZIP_URL]}
-URL=${3:-https://github.com/latentbyte/homebrew-tap/releases/download/webcam-mods-v$VERSION/webcam-mods-app-$VERSION.zip}
+# default url keeps #{version} literal: strict audit rejects a hardcoded versioned url
+DEFAULT_URL='https://github.com/latentbyte/homebrew-tap/releases/download/webcam-mods-v#{version}/webcam-mods-app-#{version}.zip'
+URL=${3:-$DEFAULT_URL}
 SHA256=$(shasum -a 256 "$ZIP" | cut -d' ' -f1)
 cat <<RUBY
 cask "webcam-mods-app" do
@@ -15,6 +17,12 @@ cask "webcam-mods-app" do
   name "Webcam Mods"
   desc "Menu bar app for Webcam Mods virtual camera effects"
   homepage "https://latentbyte.com/products/webcam-mods"
+
+  # the tap repo also tags other products (combo-switcher-v*); match only this one
+  livecheck do
+    url :url
+    regex(/^webcam-mods[._-]v?(\d+(?:\.\d+)+)$/i)
+  end
 
   depends_on arch: :arm64
   depends_on formula: "latentbyte/tap/webcam-mods"
