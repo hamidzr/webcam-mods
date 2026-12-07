@@ -463,7 +463,8 @@ decoding, single in-flight preview requests, stale-response rejection, stop/hide
 cleanup, preview views and guides, stats cadence, OBS readiness, negotiated preview
 cadence and timeouts. `just menu-snapshot` renders the main window in sample states
 to `dist/snapshots/*.png` (desktop and narrow widths) using an off-display window that
-never activates the app, starts the worker or opens a camera. Python regressions
+never activates the app, starts the worker or opens a camera. Its optional second
+argument replaces the astronaut fixture as the preview picture. Python regressions
 verify final-frame routing in direct and repeat modes, preview-only output without
 OBS, bounded encoding and session
 cleanup. These checks do not establish physical-camera permission behavior,

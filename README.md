@@ -5,6 +5,10 @@ for a virtual camera. Python 3.14 processing runs on macOS and Linux. macOS also
 has an optional native menu bar app. Windows adapters exist but current Windows
 installation and hardware behavior are unverified.
 
+![Original camera picture, the same picture with the background blurred, and with the background replaced by a home office](docs/screenshots/background-effects.webp)
+
+![Square camera picture beside the 16:9 output that face tracking frames around the face](docs/screenshots/face-tracking.webp)
+
 Product page: [Webcam Mods on Latent Byte](https://latentbyte.com/products/webcam-mods?utm_source=webcam-mods&utm_medium=github&utm_campaign=website).
 
 ## Install
