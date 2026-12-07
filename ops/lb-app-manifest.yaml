@@ -15,6 +15,16 @@ spec:
       - creators
       - remote-workers
     tagline: Face tracking, background removal and zoom for any webcam
+    media:
+      - url: https://raw.githubusercontent.com/hamidzr/webcam-mods/master/docs/screenshots/background-effects.webp
+        alt: The same camera picture three ways, original, background blurred, and background replaced by a home office
+        caption: "Original, background blur, background replacement"
+      - url: https://raw.githubusercontent.com/hamidzr/webcam-mods/master/docs/screenshots/face-tracking.webp
+        alt: A square camera picture beside the 16:9 output that face tracking frames around the face
+        caption: Face tracking zooms and frames the picture around your face
+      - url: https://raw.githubusercontent.com/hamidzr/webcam-mods/master/docs/screenshots/app-window.webp
+        alt: macOS app window with the replaced background preview and the background gallery
+        caption: The optional macOS app, with built-in backgrounds
     description: |-
       Webcam Mods adds face tracking, background blur or replacement, crop and zoom to a virtual camera on macOS and Linux. Free and open source.
 
