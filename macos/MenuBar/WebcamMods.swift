@@ -1131,6 +1131,8 @@ final class SessionModel: ObservableObject {
             if let background = BuiltInBackground.catalog.first { model.selectBackground(background) }
             model.config.effect = "image"
             model.config.image_x = 0.3
+            // configured OBS, as most users see it; the product page uses this state
+            model.obsReadiness = .ready
             running(model, view: "output")
         }
         try render("narrow-color-background", width: 440, height: 1000) { model in

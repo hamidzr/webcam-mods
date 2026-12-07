@@ -114,8 +114,8 @@ brew-cask version zip:
 
 # render the main window in sample states to PNGs, offscreen, without a camera
 [group('macos')]
-menu-snapshot dir="dist/snapshots": menu-build
-    "dist/Webcam Mods.app/Contents/MacOS/WebcamMods" --snapshot "{{ dir }}" tests/fixtures/astronaut.png
+menu-snapshot dir="dist/snapshots" image="tests/fixtures/astronaut.png": menu-build
+    "dist/Webcam Mods.app/Contents/MacOS/WebcamMods" --snapshot "{{ dir }}" "{{ image }}"
 
 # install the native shell alongside the user-level Python runtime
 [group('macos')]
