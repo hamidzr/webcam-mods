@@ -89,7 +89,8 @@ formula's `/opt/homebrew/opt/webcam-mods/libexec/bin/python`.
 
 1. Bump `version` in `pyproject.toml`, commit, tag `vX.Y.Z` and push the tag.
 2. `just dist-app` writes `dist/release/webcam-mods-app-X.Y.Z.zip` (needs the
-   signing keychain in `~/.ssh/lb-macos-signing.*`).
+   signing keychain in `~/.ssh/lb-macos-signing.*` and the shared signing helper
+   `~/projects/fleet/scripts/macos-sign.py`, which signs from a temp copy).
 3. Upload the zip to a `webcam-mods-vX.Y.Z` release on `latentbyte/homebrew-tap`.
 4. `just brew-formula X.Y.Z > ../homebrew-tap/Formula/webcam-mods.rb` and
    `just brew-cask X.Y.Z dist/release/webcam-mods-app-X.Y.Z.zip > ../homebrew-tap/Casks/webcam-mods-app.rb`,
