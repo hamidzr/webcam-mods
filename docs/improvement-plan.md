@@ -1,7 +1,35 @@
 # Improvement plan
 
-Updated 2026-12-05. Preserve Python processing, existing CLI commands, macOS/Linux
+Updated 2026-12-12. Preserve Python processing, existing CLI commands, macOS/Linux
 adapters and OBS output. Prefer bounded changes supported by concrete defects.
+
+## Documented-command round (2026-12-12)
+
+Scope: bugs and broken functionality first, plus a selling/conversion pass over the
+public README. Checked: `just check`, `just test` (751 tests), `just run doctor`,
+`just run list-cameras` for both backends, and every `webcam_mods ...` example in
+README, docs and TODO replayed through `CliRunner` with `_run` patched (parse and
+validation only, no camera or window opened).
+
+| # | Finding | Lens | Evidence | Status |
+| --- | --- | --- | --- | --- |
+| 1 | README's `webcam_mods bg-swap /path/to/background.jpg` fails: `img_path` is a Typer option, so the documented positional path exits 2 with "Got unexpected extra argument(s)". `--img-path` works and is what the tests use. | ui-ux (conversion) | `README.md` usage block; `src/webcam_mods/entry.py:301`; `tests/test_cli.py:479`; replay of every doc example showed this as the only failure | done 80c5db2 |
+
+Below the cutline:
+
+1. The macOS app requests preview JPEGs at the negotiated output FPS
+   (`previewInterval`, `macos/MenuBar/WebcamMods.swift:872`; `Controller`'s
+   `deliver` publishes on every delivered frame), while [current state](current-state.md)
+   describes the preview as "up to 640x480/10 FPS". Measuring which side is
+   intended (throttle the encode or restate the doc) is an owner decision, so this
+   is recorded, not changed.
+2. `share-screen --select area|screen|visible` still needs the unpublished
+   `select-region` helper on PATH (carried over from the first-run round).
+3. Homebrew release verification on a clean Mac (carried over): that `doctor`
+   labels the install Homebrew and camera grants survive `brew upgrade --cask`.
+4. `RunSession._apply` lets a `Config.persist()` `OSError` escape into frame
+   processing instead of reporting it as a rejected command. No repro on a
+   writable home, so it stays below the line.
 
 ## First-run and install round (2026-12-05)
 
