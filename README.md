@@ -55,7 +55,7 @@ install method (Homebrew, uv tool or checkout).
 ```sh
 webcam_mods bg-blur --brighten 20
 webcam_mods track-face --blur
-webcam_mods bg-swap /path/to/background.jpg
+webcam_mods bg-swap --img-path /path/to/background.jpg
 webcam_mods crop-cam --output preview
 webcam_mods list-cameras --capture-backend avfoundation
 webcam_mods doctor
