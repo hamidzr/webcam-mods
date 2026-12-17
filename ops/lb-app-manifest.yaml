@@ -83,3 +83,7 @@ spec:
       ### Does it use the GPU?
 
       On Apple Silicon Macs it bundles a Metal-enabled MediaPipe build and, on first use of each model, benchmarks GPU against CPU, using the GPU only if it is more than 5% faster in every round. Other platforms run the models on the CPU.
+
+      ### Does it fix eye contact or let me put the camera behind the screen?
+
+      Webcam Mods does not let you put the camera behind the display; that needs a hardware mount or a beam-splitter rig. Face tracking keeps you centered and framed, so you can mount the camera close to where you read (for example, just above the call window) and crop out the rest. The optional macOS app also has an experimental Eye contact slider that lifts the irises toward a camera above the screen; it is a picture adjustment, not a camera mount or a full eye-contact fix.
