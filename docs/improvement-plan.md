@@ -6,10 +6,10 @@ adapters and OBS output. Prefer bounded changes supported by concrete defects.
 ## Preview and effect state round (2026-12-23)
 
 Scope: reproducible user-visible bugs in preview and effect state, device and error
-handling. Checked with synthetic frames and fake cameras only: `just check`, 762
+handling. Checked with synthetic frames and fake cameras only: `just check`, 765
 tests, the native self-test, 26 live effect settings and 676 switches between them
 against a fresh session, 196 presenter switches, and a camera that is missing, dies,
-returns nothing or is unplugged during a pause. Two independent reviews of the diff.
+returns nothing or is unplugged during a pause. Three independent reviews of the diff.
 
 | # | Finding | Lens | Evidence | Status |
 | --- | --- | --- | --- | --- |
@@ -18,24 +18,22 @@ returns nothing or is unplugged during a pause. Two independent reviews of the d
 | 3 | Camera view had no picture while a loop played, and ignored edits made meanwhile | ui-ux | `src/webcam_mods/effects.py` `__call__`; `tests/test_preview_views.py` | done c99647b, 7e0c821 |
 | 4 | Worker warnings vanished on the next running status, and an old error hid a worker crash | ui-ux | `macos/MenuBar/WebcamMods.swift` `consume`, `workerCrashed`; native self-test | done bc5f9c2, 25714d5, 54538b3 |
 | 5 | Recorded time counted a pause: about 0.6 s of video around a 1 s pause showed 1.6 s | ui-ux | `src/webcam_mods/mods/record_replay.py`; `tests/test_record_snapshot.py` | done 86e03f5 |
+| 6 | A refused setting stayed on in the app, so every later edit resent it and was undone too | ui-ux | `src/webcam_mods/control.py` `undone`; `macos/MenuBar/WebcamMods.swift` `undo`; `tests/test_live_updates.py`, native self-test | done 85b3566, cf044d6 |
 
 Below the cutline:
 
-1. After an undone update the app's controls still show the refused setting, and each
-   later edit resends it and is undone too. Recommended: send the restored profile
-   with the warning and revert the controls.
-2. If a background fails while it is being set up, rather than on its first frame, the
+1. If a background fails while it is being set up, rather than on its first frame, the
    update is undone with a warning even when the room was visible before. An existing
    test expects this. Recommended: end the session there too.
-3. Mask view shows "Waiting for video..." while a loop plays, and Compare labels the
+2. Mask view shows "Waiting for video..." while a loop plays, and Compare labels the
    loop "Original" (read, not reproduced). Recommended: label both as the loop.
-4. Camera view keeps its last picture while paused (read, not reproduced).
+3. Camera view keeps its last picture while paused (read, not reproduced).
    Recommended: show the paused state there.
-5. Camera hardware controls are sent once and not again after Resume video. Needs a
+4. Camera hardware controls are sent once and not again after Resume video. Needs a
    real camera to know whether any model forgets them.
-6. A background, logo or look file edited under the same path stays cached until
+5. A background, logo or look file edited under the same path stays cached until
    another file is chosen. Recommended: compare the modification time.
-7. If a background file is deleted while in use and the update that replaces it fails,
+6. If a background file is deleted while in use and the update that replaces it fails,
    the session ends with the first error, as the old file cannot be read again.
 
 ## Documented-command round (2026-12-12)
