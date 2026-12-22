@@ -299,7 +299,10 @@ def _background_key(profile: Profile) -> tuple[object, ...] | None:
 def _hides_room(profile: Profile) -> bool:
     """Whether calls see no plain camera background."""
     if profile.source == "camera":
-        return _background_key(profile) is not None
+        # spotlight only dims the room, and a kernel of 1 blurs nothing
+        if profile.effect == "blur":
+            return profile.blur_kernel > 1
+        return profile.effect in ("color", "image")
     return not profile.presenting or profile.presenter_style == "cutout"
 
 

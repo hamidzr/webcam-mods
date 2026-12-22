@@ -317,6 +317,30 @@ class ProfileEffectLiveTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "offline"):
                     effect(self.frame)
 
+    def test_spotlight_and_unblurred_rooms_do_not_count_as_hidden(self) -> None:
+        # both leave the room readable, so going back to them would show it
+        segmenter = Mock()
+        segmenter.predict.side_effect = lambda frame: np.zeros(
+            frame.shape[:2], np.float32
+        )
+        for old in (Profile(effect="spotlight"), Profile(effect="blur", blur_kernel=1)):
+            with (
+                self.subTest(effect=old.effect),
+                patch(
+                    "webcam_mods.mods.person_segmentation.MediaPipeSegmenter",
+                    return_value=segmenter,
+                ),
+                patch(
+                    "webcam_mods.mods.mp_face.FaceDetector.predict",
+                    side_effect=RuntimeError("offline"),
+                ),
+            ):
+                effect = self.effect(old)
+                effect(self.frame)
+                effect.update(Profile(effect="color", color=80, track=True))
+                with self.assertRaisesRegex(RuntimeError, "offline"):
+                    effect(self.frame)
+
     def test_edits_during_a_loop_are_undone_to_settings_that_worked(self) -> None:
         warnings: list[str] = []
         undone: list[tuple[Profile, Profile]] = []
