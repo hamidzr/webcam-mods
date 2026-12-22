@@ -3,6 +3,7 @@
 from pathlib import Path
 import tempfile
 import threading
+from typing import Any
 import unittest
 from unittest.mock import patch
 
@@ -92,6 +93,48 @@ class ControllerPauseTests(unittest.TestCase):
         self.assertFalse(checks[0]())
         controller.stop()
         self.assertNotIn("paused", controller.status())
+
+    def test_a_frame_in_flight_is_not_kept_past_a_pause(self) -> None:
+        checked, release = threading.Event(), threading.Event()
+        callbacks: dict[str, Any] = {}
+        started = threading.Event()
+
+        def runner(profile, stop, ready, source_ready, **given):
+            callbacks.update(given)
+            ready()
+            started.set()
+            stop.wait(5)
+
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("webcam_mods.control.run_profile", runner):
+                controller = Controller(
+                    ProfileStore(Path(directory) / "profiles.db"), lambda _: None
+                )
+            self.addCleanup(controller.stop)
+            controller.start(Profile(), "preview")
+            self.assertTrue(started.wait(1))
+            is_set = controller.paused.is_set
+
+            def slow_check() -> bool:
+                value = is_set()
+                if threading.current_thread() is output:
+                    checked.set()
+                    release.wait(5)
+                return value
+
+            output = threading.Thread(
+                target=callbacks["on_live_frame"], args=(np.zeros((2, 2, 3), np.uint8),)
+            )
+            pausing = threading.Thread(target=controller.pause, args=(True,))
+            with patch.object(controller.paused, "is_set", slow_check):
+                output.start()
+                self.assertTrue(checked.wait(1))
+                pausing.start()
+                pausing.join(0.05)
+                release.set()
+                output.join(1)
+                pausing.join(1)
+            self.assertIsNone(controller.delivered)
 
 
 class BoundedPauseTests(unittest.TestCase):

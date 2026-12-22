@@ -181,6 +181,8 @@ class Controller:
         self.sent = RateMeter()
         # last video frame sent to the output, for snapshots; never the loading picture
         self.delivered: Frame | None = None
+        # not self.lock: updates hold that while reading files, and output must not wait
+        self._delivered_lock = threading.Lock()
         # user pause: capture closes and output shows the loading picture
         self.paused = threading.Event()
 
@@ -282,8 +284,9 @@ class Controller:
                 preview.publish(frame)
 
             def deliver_live(frame: Frame) -> None:
-                if self.preview is preview and not paused.is_set():
-                    self.delivered = frame
+                with self._delivered_lock:
+                    if self.preview is preview and not paused.is_set():
+                        self.delivered = frame
 
             def output_ready(metadata: AdapterMetadata) -> None:
                 with self.lock:
@@ -364,9 +367,10 @@ class Controller:
                 raise RuntimeError("camera is not running")
             if paused != self.paused.is_set():
                 if paused:
-                    self.paused.set()
-                    # snapshots after resuming wait for the camera to reopen
-                    self.delivered = None
+                    with self._delivered_lock:
+                        self.paused.set()
+                        # snapshots after resuming wait for the camera to reopen
+                        self.delivered = None
                 else:
                     # no frames arrive while paused, so the loop has none of it
                     if self.effect is not None:
