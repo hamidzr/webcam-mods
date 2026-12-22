@@ -295,6 +295,13 @@ def _background_key(profile: Profile) -> tuple[object, ...] | None:
     )
 
 
+def _hides_room(profile: Profile) -> bool:
+    """Whether calls see no plain camera background."""
+    if profile.source == "camera":
+        return _background_key(profile) is not None
+    return not profile.presenting or profile.presenter_style == "cutout"
+
+
 # changing these rebuilds the segmentation model; other settings apply in place
 _SEGMENTATION_FIELDS = ("segmentation", "processing", "smoothing")
 
@@ -588,10 +595,19 @@ class ProfileEffect:
             self._apply(pending, previous)
         except Exception as error:
             # the failed update may have closed or changed some components
-            self._apply(previous, pending)
-            self._reject(error)
+            self._restore(previous, pending, error)
         else:
-            self._fallback = previous
+            # updates stack up while a loop plays; only a finished frame proves one
+            if self._fallback is None:
+                self._fallback = previous
+
+    def _restore(self, profile: Profile, failed: Profile, error: Exception) -> None:
+        try:
+            self._apply(profile, failed)
+        except Exception as cause:
+            # such as a background file deleted since; report what went wrong first
+            raise error from cause
+        self._reject(error)
 
     def _reject(self, error: Exception) -> None:
         logger.error(f"failed to apply settings: {error}")
@@ -632,6 +648,7 @@ class ProfileEffect:
                 # the recording stands in for the camera; no effects run
                 result: Frame | None = self.recorder.engage(frame)
         if replaying:
+            self._apply_pending()
             # Camera view and white balance still follow the camera
             source = self._orient_source(frame)
             if self._preview is not None and self._preview.wants("source"):
@@ -662,11 +679,20 @@ class ProfileEffect:
             previous, self._fallback = self._fallback, None
             if previous is None:
                 raise
-            self._apply(previous, self._profile)
+            if _hides_room(self._profile) and not _hides_room(previous):
+                # asked to hide the room, so never go on showing it
+                raise
+            self._restore(previous, self._profile, error)
             result = self._render(frame)
-            self._reject(error)
-        self._fallback = None
+        if result is not None and self._camera_used():
+            self._fallback = None
         return result
+
+    def _camera_used(self) -> bool:
+        """Whether the current settings have run on a camera picture, if they need one."""
+        if not self._profile.presenting:
+            return True
+        return self._presented is not None and self._presented[1] is self._profile
 
     def _orient_source(self, frame: Frame) -> Frame:
         if self._profile.source == "camera":

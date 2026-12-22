@@ -91,6 +91,10 @@ class ProfileEffectPreviewTests(unittest.TestCase):
         # white balance samples the picture that view shows
         assert effect._source is not None
         np.testing.assert_array_equal(effect._source, shown)
+        # edits made while the loop plays show there too
+        effect.update(Profile())
+        effect(camera)
+        np.testing.assert_array_equal(sink.published[-1][0], camera)
 
     def effect(self, profile: Profile, sink: Sink) -> ProfileEffect:
         effect = ProfileEffect(

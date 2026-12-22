@@ -200,12 +200,8 @@ class ProfileEffectLiveTests(unittest.TestCase):
             ("reactions", "webcam_mods.mods.gestures.model_path"),
             ("eye_contact", "webcam_mods.mods.face_landmarks.model_path"),
             ("track", "webcam_mods.mods.mp_face.FaceDetector.predict"),
-            (
-                "effect",
-                "webcam_mods.mods.person_segmentation.MediaPipeSegmenter.predict",
-            ),
         ):
-            value = {"eye_contact": 50, "effect": "blur"}.get(name, True)
+            value = {"eye_contact": 50}.get(name, True)
             with (
                 self.subTest(name=name),
                 patch(target, side_effect=RuntimeError("offline")),
@@ -222,6 +218,37 @@ class ProfileEffectLiveTests(unittest.TestCase):
                 # settings the session started with still fail loudly
                 with self.assertRaisesRegex(RuntimeError, "offline"):
                     self.effect(Profile(**{name: value}))(self.frame)
+
+    def test_failing_to_hide_the_room_ends_the_session(self) -> None:
+        predict = "webcam_mods.mods.person_segmentation.MediaPipeSegmenter.predict"
+        for looping in (False, True):
+            with (
+                self.subTest(looping=looping),
+                patch(predict, side_effect=RuntimeError("offline")),
+            ):
+                effect = self.effect(Profile())
+                effect.record("record")
+                effect(self.frame)
+                if looping:
+                    effect.record("replay")
+                effect.update(Profile(effect="blur"))
+                if looping:
+                    effect(self.frame)
+                    effect.update(Profile(effect="blur", brightness=5))
+                    effect(self.frame)
+                    effect.record("stop")
+                with self.assertRaisesRegex(RuntimeError, "offline"):
+                    effect(self.frame)
+
+    def test_failed_restore_reports_the_first_error(self) -> None:
+        effect = self.effect(Profile())
+        effect(self.frame)
+        effect.update(Profile(brightness=5))
+        with patch.object(
+            effect, "_apply", side_effect=[RuntimeError("no hands"), ValueError("gone")]
+        ):
+            with self.assertRaisesRegex(RuntimeError, "no hands"):
+                effect(self.frame)
 
     def test_established_settings_still_fail_loudly(self) -> None:
         effect = self.effect(Profile())

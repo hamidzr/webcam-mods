@@ -1,5 +1,6 @@
 """Presenter overlay: the camera as a bubble or cutout over a shared screen."""
 
+from dataclasses import replace
 import threading
 import time
 from typing import Any
@@ -194,6 +195,28 @@ class PresenterEffectTests(unittest.TestCase):
         out = effect(screen_frame())
         assert out is not None
         self.assertEqual(tuple(out[margin + 5, margin + diameter // 2]), (0, 0, 150))
+
+    def test_update_before_the_camera_is_ready_can_still_be_undone(self) -> None:
+        warnings: list[str] = []
+        effect = self.effect()
+        effect._on_warning = warnings.append
+        effect(screen_frame())
+        with patch(
+            "webcam_mods.mods.gestures.model_path", side_effect=RuntimeError("offline")
+        ):
+            effect.update(replace(effect.profile, reactions=True))
+            effect(screen_frame())
+            effect.camera_feed = red_camera
+            self.assertIsNotNone(effect(screen_frame()))
+            self.assertEqual(warnings, ["Could not apply settings: offline"])
+        # a bubble shows the room, so a cutout that cannot load must not fall back to it
+        with patch(
+            "webcam_mods.mods.person_segmentation.MediaPipeSegmenter.predict",
+            side_effect=RuntimeError("no cutout"),
+        ):
+            effect.update(replace(effect.profile, presenter_style="cutout"))
+            with self.assertRaisesRegex(RuntimeError, "no cutout"):
+                effect(screen_frame())
 
     def test_screen_skips_orientation_and_background_effects(self) -> None:
         screen = np.zeros((HEIGHT, WIDTH, 3), np.uint8)
