@@ -509,6 +509,8 @@ final class SessionModel: ObservableObject {
     private var previewVisible = false
     private var previewGeneration = 0
     @Published var error: String?
+    // the error shown when it only concerns settings; the next accepted edit clears it
+    private var settingsWarning: String?
     @Published var connected = false
     @Published var inventoryPending = false
     @Published var backendVersion = ""
@@ -839,6 +841,22 @@ final class SessionModel: ObservableObject {
         }
     }
 
+    private func warn(_ message: String?) {
+        error = message
+        settingsWarning = message
+    }
+
+    private func clearWarning() {
+        if error == settingsWarning { error = nil }
+        settingsWarning = nil
+    }
+
+    private func workerCrashed(_ status: Int32, advice: String) {
+        clearWarning()
+        state = "error"
+        error = error ?? "Worker exited (\(status)). \(advice), then reopen the app."
+    }
+
     func pushLiveSettings() {
         guard previewing, connected, let running = sessionConfig else { return }
         let live = config.withRestartFields(from: running)
@@ -851,8 +869,8 @@ final class SessionModel: ObservableObject {
             self.liveUpdateInFlight = false
             if case .failure(let issue) = result {
                 if self.sessionConfig == live { self.sessionConfig = running }
-                self.error = issue.localizedDescription
-            }
+                self.warn(issue.localizedDescription)
+            } else { self.clearWarning() }
             if self.liveUpdateQueued {
                 self.liveUpdateQueued = false
                 self.pushLiveSettings()
@@ -947,8 +965,7 @@ final class SessionModel: ObservableObject {
                     for callback in callbacks { callback(.failure(self.failure("Worker exited. Reconnect worker; if this repeats, \(reinstall.prefix(1).lowercased() + reinstall.dropFirst())."))) }
                     if self.quitting { NSApp.reply(toApplicationShouldTerminate: true); NSApp.terminate(nil) }
                     else if helper.terminationStatus != 0 {
-                        self.state = "error"
-                        self.error = self.error ?? "Worker exited (\(helper.terminationStatus)). \(reinstall), then reopen the app."
+                        self.workerCrashed(helper.terminationStatus, advice: reinstall)
                     } else { self.state = "idle" }
                 }
             }
@@ -1005,7 +1022,7 @@ final class SessionModel: ObservableObject {
                 if let issue = data["error"] as? String { error = issue }
                 else if !active { error = nil }
             } else if message["event"] as? String == "warning", let data = message["data"] as? [String: Any] {
-                error = data["message"] as? String
+                warn(data["message"] as? String)
             } else if let id = message["id"] as? Int, let callback = pending.removeValue(forKey: id) {
                 if let message = message["error"] as? String { callback(.failure(failure(message))) }
                 else { callback(.success(message["result"] ?? NSNull())) }
@@ -1378,6 +1395,10 @@ final class SessionModel: ObservableObject {
         try check(model.error == "Could not apply settings: model", "Worker warnings surface")
         model.consume(Data("{\"event\":\"status\",\"data\":{\"state\":\"running\"}}\n".utf8))
         try check(model.error == "Could not apply settings: model", "A running status keeps the warning sent just before it")
+        model.config.brightness = 60
+        model.pushLiveSettings()
+        model.consume(Data("{\"id\":\(model.nextID),\"result\":{\"state\":\"running\"}}\n".utf8))
+        try check(model.error == nil && model.sessionConfig?.brightness == 60, "An accepted edit clears an old settings warning")
         model.config.width = 640
         model.config.input_device = 3
         model.sessionConfig?.camera_id = "same"
@@ -1387,6 +1408,10 @@ final class SessionModel: ObservableObject {
         try check(model.restartRequired, "Output destination change requires restart")
         model.state = "idle"
         try check(model.sessionConfig == nil && !model.restartRequired, "Stopping clears live session state")
+        model.consume(Data("{\"event\":\"warning\",\"data\":{\"message\":\"Could not apply settings: model\"}}\n".utf8))
+        model.workerCrashed(9, advice: "Reinstall")
+        try check(model.state == "error" && model.error?.hasPrefix("Worker exited (9)") == true, "A crash replaces an old settings warning")
+        model.error = nil
         model.outputMode = "preview"
         model.state = "running"
         model.previewView = "source"
