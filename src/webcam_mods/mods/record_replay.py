@@ -33,7 +33,8 @@ class Recorder:
         self.index = 0
         self.recording = False
         self.replaying = False
-        self._span: tuple[float, float] | None = None
+        self._seconds = 0.0
+        self._last: float | None = None
 
     @property
     def state(self) -> str:
@@ -44,14 +45,18 @@ class Recorder:
 
     @property
     def seconds(self) -> float:
-        """Time from the first to the last recorded frame."""
-        return 0.0 if self._span is None else self._span[1] - self._span[0]
+        """Time from the first to the last recorded frame, less any breaks."""
+        return self._seconds
+
+    def skip_break(self) -> None:
+        """Leave the time since the last frame, such as a pause, out of seconds."""
+        self._last = None
 
     def command(self, action: str) -> bool:
         if action == "record":
             self.frames.clear()
             self.size_bytes = self.index = 0
-            self._span = None
+            self._seconds, self._last = 0.0, None
             self.recording, self.replaying = True, False
         elif action == "stop":
             self.recording = self.replaying = False
@@ -73,7 +78,9 @@ class Recorder:
                 self.frames.append(stored)
                 self.size_bytes += stored.nbytes
                 now = self._clock()
-                self._span = (now if self._span is None else self._span[0], now)
+                if self._last is not None:
+                    self._seconds += now - self._last
+                self._last = now
         elif self.replaying:
             stored = self.frames[self.index]
             self.index = (self.index + 1) % len(self.frames)
@@ -99,7 +106,7 @@ class Recorder:
     def close(self) -> None:
         self.frames.clear()
         self.size_bytes = self.index = 0
-        self._span = None
+        self._seconds, self._last = 0.0, None
         self.recording = self.replaying = False
 
 

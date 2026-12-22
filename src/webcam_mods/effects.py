@@ -617,6 +617,11 @@ class ProfileEffect:
                 )
         return self.recording()
 
+    def resume_recording(self) -> None:
+        """Keep a pause that just ended out of the recorded seconds."""
+        with self._record_lock:
+            self.recorder.skip_break()
+
     def __call__(self, frame: Frame) -> Frame | None:
         if self._closed:
             raise RuntimeError("profile effect is closed")

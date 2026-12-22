@@ -45,6 +45,17 @@ class RecorderTests(unittest.TestCase):
         recorder.command("record")
         self.assertEqual(recorder.seconds, 0)
 
+    def test_breaks_do_not_count_as_recorded_time(self) -> None:
+        times = iter([10.0, 10.5, 70.0, 70.25])
+        recorder = Recorder(clock=lambda: next(times))
+        recorder.command("record")
+        recorder.engage(picture(1))
+        recorder.engage(picture(2))
+        recorder.skip_break()
+        recorder.engage(picture(3))
+        recorder.engage(picture(4))
+        self.assertEqual((len(recorder.frames), recorder.seconds), (4, 0.75))
+
     def test_the_limit_ends_a_recording(self) -> None:
         recorder = Recorder(max_bytes=5000, compress=True)
         recorder.command("record")
@@ -173,6 +184,24 @@ class ControllerSnapshotTests(unittest.TestCase):
         )
         self.assertEqual(
             dispatch("session.record", {"action": "stop"})["recorder"], "idle"
+        )
+
+    def test_a_pause_is_left_out_of_the_recorded_time(self) -> None:
+        dispatch = self.controller.dispatch
+        self.controller.start(Profile(), "preview")
+        self.assertTrue(self.started.wait(1))
+        effect = self.controller.effect
+        times = iter([10.0, 10.5, 70.0, 70.5])
+        effect.recorder._clock = lambda: next(times)
+        dispatch("session.record", {"action": "record"})
+        effect(self.frame)
+        effect(self.frame)
+        dispatch("session.pause", {"paused": True})
+        dispatch("session.pause", {"paused": False})
+        effect(self.frame)
+        effect(self.frame)
+        self.assertEqual(
+            dispatch("session.record", {"action": "stop"})["recorded_seconds"], 1.0
         )
 
 

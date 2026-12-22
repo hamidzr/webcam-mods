@@ -368,6 +368,9 @@ class Controller:
                     # snapshots after resuming wait for the camera to reopen
                     self.delivered = None
                 else:
+                    # no frames arrive while paused, so the loop has none of it
+                    if self.effect is not None:
+                        self.effect.resume_recording()
                     self.paused.clear()
                 self.emit({"event": "status", "data": self.status()})
             return self.status()
