@@ -34,13 +34,18 @@ class LiveLoopPauseTests(unittest.TestCase):
                 raise AssertionError("live frame never arrived after resume")
 
         sink = Sink(delivered)
+        live: list[np.ndarray] = []
         live_loop(
             fIn=source,
             fOut=sink,
             interactive_listener=None,
             settings=StartupSettings(repeat_frames=True, processing_fps=30),
             should_pause=paused.is_set,
+            on_live_frame=live.append,
         )
+        # neither the pause nor reopening the camera counts as video
+        self.assertGreater(len(live), 0)
+        self.assertTrue(all(np.ptp(frame) == 0 for frame in live))
         # the paused picture is the loading pattern, never a camera frame
         self.assertGreater(int(np.ptp(held[0])), 0)
         self.assertGreater(source.calls, 0)
@@ -92,6 +97,7 @@ class ControllerPauseTests(unittest.TestCase):
 class BoundedPauseTests(unittest.TestCase):
     def test_bounded_pause_sends_loading_picture_without_capture(self) -> None:
         source, sink = Source(), Sink()
+        live: list[np.ndarray] = []
         live_loop(
             fIn=source,
             fOut=sink,
@@ -99,7 +105,9 @@ class BoundedPauseTests(unittest.TestCase):
             max_frames=3,
             pace=False,
             should_pause=lambda: True,
+            on_live_frame=live.append,
         )
+        self.assertEqual(live, [])
         self.assertEqual(len(sink.frames), 3)
         self.assertEqual(source.calls, 0)
         self.assertFalse(source.active)

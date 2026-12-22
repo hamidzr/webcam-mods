@@ -125,7 +125,8 @@ shortcut is registered when the app launches; if macOS refuses it, use the menu 
 
 Below a running preview, Snapshot saves the frame calls last received as a PNG in
 Pictures > Webcam Mods, named for the time and never replacing a file; Show in
-Finder reveals it. Record loop keeps what calls see in memory as JPEG frames, up to
+Finder reveals it. It never saves the loading picture, so after Resume video there
+is nothing to save until the camera is back. Record loop keeps what calls see in memory as JPEG frames, up to
 256 MiB (about a minute at 720p), and stops on its own when full. Play loop sends
 the recording on repeat instead of the camera, for stepping away, and skips the
 effect pipeline meanwhile; Back to live returns. The preview marks Recording and

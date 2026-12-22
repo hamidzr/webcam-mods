@@ -97,6 +97,7 @@ def live_loop(
     should_stop: Callable[[], bool] | None = None,
     on_ready: Callable[[], None] | None = None,
     on_frame: Callable[[Frame], None] | None = None,
+    on_live_frame: Callable[[Frame], None] | None = None,
     on_output_ready: Callable[[AdapterMetadata], None] | None = None,
     should_pause: Callable[[], bool] | None = None,
 ) -> None:
@@ -104,6 +105,7 @@ def live_loop(
 
     While should_pause returns true, capture closes and output repeats the
     loading picture at full output FPS, like on-demand idle but for a user pause.
+    on_frame gets every delivered frame; on_live_frame skips the loading picture.
     """
     if max_frames is not None and max_frames < 1:
         raise ValueError("max_frames must be positive")
@@ -200,10 +202,13 @@ def live_loop(
                     cam.send(delivered)
                     if on_frame is not None:
                         on_frame(delivered)
-                    if not paused and not ready_reported:
-                        ready_reported = True
-                        if on_ready is not None:
-                            on_ready()
+                    if not paused:
+                        if on_live_frame is not None:
+                            on_live_frame(delivered)
+                        if not ready_reported:
+                            ready_reported = True
+                            if on_ready is not None:
+                                on_ready()
                     sent_frames += 1
                     cam.process_events()
                     if cam.should_stop():
@@ -293,6 +298,8 @@ def live_loop(
                 if on_frame is not None:
                     on_frame(delivered)
                 if completed is not None and not paused:
+                    if on_live_frame is not None:
+                        on_live_frame(completed)
                     if not ready_reported:
                         ready_reported = True
                         if on_ready is not None:

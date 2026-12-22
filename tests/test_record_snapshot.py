@@ -115,7 +115,9 @@ class ControllerSnapshotTests(unittest.TestCase):
             )
             callbacks["on_effect"](effect)
             ready()
-            callbacks["on_frame"](self.frame)
+            self.live = callbacks["on_live_frame"]
+            callbacks["on_frame"](picture(1))
+            self.live(self.frame)
             self.started.set()
             stop.wait(5)
             effect.close()
@@ -145,6 +147,12 @@ class ControllerSnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "paused"):
             dispatch("session.snapshot", {})
         dispatch("session.pause", {"paused": False})
+        # until the camera reopens calls see the loading picture
+        with self.assertRaisesRegex(RuntimeError, "no video"):
+            dispatch("session.snapshot", {})
+        self.live(self.frame)
+        with patch("webcam_mods.control.SNAPSHOT_DIR", self.folder):
+            dispatch("session.snapshot", {})
 
     def test_record_commands_reach_the_effect_and_show_in_stats(self) -> None:
         dispatch = self.controller.dispatch

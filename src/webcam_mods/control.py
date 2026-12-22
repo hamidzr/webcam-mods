@@ -32,6 +32,7 @@ def run_profile(
     *,
     output: str = "virtualcam",
     on_frame: Callable[[Frame], None] | None = None,
+    on_live_frame: Callable[[Frame], None] | None = None,
     on_output_ready: Callable[[AdapterMetadata], None] | None = None,
     on_effect: Callable[["ProfileEffect"], None] | None = None,
     on_controls: Callable[["CameraControls"], None] | None = None,
@@ -126,6 +127,7 @@ def run_profile(
             on_ready=streaming,
             strict_errors=True,
             on_frame=on_frame,
+            on_live_frame=on_live_frame,
             on_output_ready=on_output_ready,
             should_pause=should_pause,
         )
@@ -177,7 +179,7 @@ class Controller:
         self.effect: ProfileEffect | None = None
         self.controls: CameraControls | None = None
         self.sent = RateMeter()
-        # last frame sent to the output, for snapshots
+        # last video frame sent to the output, for snapshots; never the loading picture
         self.delivered: Frame | None = None
         # user pause: capture closes and output shows the loading picture
         self.paused = threading.Event()
@@ -277,10 +279,11 @@ class Controller:
 
             def deliver(frame: Frame) -> None:
                 sent.tick()
-                # paused output is the loading picture, not the video
+                preview.publish(frame)
+
+            def deliver_live(frame: Frame) -> None:
                 if self.preview is preview and not paused.is_set():
                     self.delivered = frame
-                preview.publish(frame)
 
             def output_ready(metadata: AdapterMetadata) -> None:
                 with self.lock:
@@ -302,6 +305,7 @@ class Controller:
                             source_ready,
                             output=output,
                             on_frame=deliver,
+                            on_live_frame=deliver_live,
                             on_output_ready=output_ready,
                             on_effect=effect_ready,
                             on_controls=controls_ready,
@@ -361,6 +365,8 @@ class Controller:
             if paused != self.paused.is_set():
                 if paused:
                     self.paused.set()
+                    # snapshots after resuming wait for the camera to reopen
+                    self.delivered = None
                 else:
                     self.paused.clear()
                 self.emit({"event": "status", "data": self.status()})
@@ -393,10 +399,10 @@ class Controller:
 
         with self.lock:
             frame = self.delivered
+            if self.state == "running" and self.paused.is_set():
+                raise RuntimeError("video is paused")
             if self.state != "running" or frame is None:
                 raise RuntimeError("no video to save yet")
-            if self.paused.is_set():
-                raise RuntimeError("video is paused")
         return {"path": str(save_snapshot(frame, SNAPSHOT_DIR))}
 
     def record(self, action: str) -> dict[str, str | float]:
