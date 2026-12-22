@@ -1001,7 +1001,9 @@ final class SessionModel: ObservableObject {
                 state = data["state"] as? String ?? "idle"
                 outputFPS = (data["output_fps"] as? NSNumber)?.doubleValue
                 paused = data["paused"] as? Bool ?? false
-                error = data["error"] as? String
+                // start and pause report status right after warnings, which must stay readable
+                if let issue = data["error"] as? String { error = issue }
+                else if !active { error = nil }
             } else if message["event"] as? String == "warning", let data = message["data"] as? [String: Any] {
                 error = data["message"] as? String
             } else if let id = message["id"] as? Int, let callback = pending.removeValue(forKey: id) {
@@ -1374,6 +1376,8 @@ final class SessionModel: ObservableObject {
         try check(model.error == "could not apply" && model.sessionConfig?.brightness == 40, "Rejected live update restores accepted settings")
         model.consume(Data("{\"event\":\"warning\",\"data\":{\"message\":\"Could not apply settings: model\"}}\n".utf8))
         try check(model.error == "Could not apply settings: model", "Worker warnings surface")
+        model.consume(Data("{\"event\":\"status\",\"data\":{\"state\":\"running\"}}\n".utf8))
+        try check(model.error == "Could not apply settings: model", "A running status keeps the warning sent just before it")
         model.config.width = 640
         model.config.input_device = 3
         model.sessionConfig?.camera_id = "same"
