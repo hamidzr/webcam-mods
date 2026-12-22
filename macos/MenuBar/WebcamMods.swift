@@ -509,7 +509,7 @@ final class SessionModel: ObservableObject {
     private var previewVisible = false
     private var previewGeneration = 0
     @Published var error: String?
-    // the error shown when it only concerns settings; the next accepted edit clears it
+    // the error shown when it only concerns settings; the next edit clears it
     private var settingsWarning: String?
     @Published var connected = false
     @Published var inventoryPending = false
@@ -847,6 +847,7 @@ final class SessionModel: ObservableObject {
     }
 
     private func clearWarning() {
+        guard settingsWarning != nil else { return }
         if error == settingsWarning { error = nil }
         settingsWarning = nil
     }
@@ -854,10 +855,17 @@ final class SessionModel: ObservableObject {
     private func workerCrashed(_ status: Int32, advice: String) {
         clearWarning()
         state = "error"
-        error = error ?? "Worker exited (\(status)). \(advice), then reopen the app."
+        let earlier = error.map { " Before that: \($0)" } ?? ""
+        error = "Worker exited (\(status)). \(advice), then reopen the app.\(earlier)"
     }
 
     func pushLiveSettings() {
+        // on the edit, not its reply: warnings about an edit arrive before the reply
+        clearWarning()
+        sendLiveSettings()
+    }
+
+    private func sendLiveSettings() {
         guard previewing, connected, let running = sessionConfig else { return }
         let live = config.withRestartFields(from: running)
         guard live != running else { return }
@@ -870,10 +878,10 @@ final class SessionModel: ObservableObject {
             if case .failure(let issue) = result {
                 if self.sessionConfig == live { self.sessionConfig = running }
                 self.warn(issue.localizedDescription)
-            } else { self.clearWarning() }
+            }
             if self.liveUpdateQueued {
                 self.liveUpdateQueued = false
-                self.pushLiveSettings()
+                self.sendLiveSettings()
             }
         }
     }
@@ -1397,8 +1405,12 @@ final class SessionModel: ObservableObject {
         try check(model.error == "Could not apply settings: model", "A running status keeps the warning sent just before it")
         model.config.brightness = 60
         model.pushLiveSettings()
+        try check(model.error == nil, "An edit clears an old settings warning")
+        model.consume(Data("{\"event\":\"warning\",\"data\":{\"message\":\"no adjustable focus\"}}\n".utf8))
         model.consume(Data("{\"id\":\(model.nextID),\"result\":{\"state\":\"running\"}}\n".utf8))
-        try check(model.error == nil && model.sessionConfig?.brightness == 60, "An accepted edit clears an old settings warning")
+        try check(model.error == "no adjustable focus" && model.sessionConfig?.brightness == 60, "A warning about an edit outlives its reply")
+        model.pushLiveSettings()
+        try check(model.error == nil, "Going back to the running settings clears the warning")
         model.config.width = 640
         model.config.input_device = 3
         model.sessionConfig?.camera_id = "same"
@@ -1410,7 +1422,10 @@ final class SessionModel: ObservableObject {
         try check(model.sessionConfig == nil && !model.restartRequired, "Stopping clears live session state")
         model.consume(Data("{\"event\":\"warning\",\"data\":{\"message\":\"Could not apply settings: model\"}}\n".utf8))
         model.workerCrashed(9, advice: "Reinstall")
-        try check(model.state == "error" && model.error?.hasPrefix("Worker exited (9)") == true, "A crash replaces an old settings warning")
+        try check(model.state == "error" && model.error == "Worker exited (9). Reinstall, then reopen the app.", "A crash replaces an old settings warning")
+        model.error = "could not save"
+        model.workerCrashed(9, advice: "Reinstall")
+        try check(model.error?.hasPrefix("Worker exited (9)") == true && model.error?.hasSuffix("could not save") == true, "A crash shows with an earlier error")
         model.error = nil
         model.outputMode = "preview"
         model.state = "running"
