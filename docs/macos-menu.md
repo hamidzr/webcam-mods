@@ -129,7 +129,8 @@ Finder reveals it. It never saves the loading picture, so after Resume video the
 is nothing to save until the camera is back. Record loop keeps what calls see in memory as JPEG frames, up to
 256 MiB (about a minute at 720p), and stops on its own when full. Play loop sends
 the recording on repeat instead of the camera, for stepping away, and skips the
-effect pipeline meanwhile; Back to live returns. The preview marks Recording and
+effect pipeline meanwhile; Camera view keeps showing the camera, so you can check
+yourself before Back to live returns. The preview marks Recording and
 Playing loop. Recordings last until the camera stops or restarts. Narrow windows
 show these buttons as icons.
 

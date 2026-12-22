@@ -72,6 +72,26 @@ class ProfileEffectPreviewTests(unittest.TestCase):
         self.frame = self.frame.copy()
         self.frame[:, :32] = 200
 
+    def test_source_view_follows_the_camera_while_a_recording_plays(self) -> None:
+        sink = Sink("source")
+        effect = self.effect(Profile(mirror=True), sink)
+        effect.record("record")
+        recorded = effect(self.frame)
+        assert recorded is not None
+        effect.record("replay")
+        sink.published.clear()
+        camera = np.full_like(self.frame, 90)
+        camera[:, :32] = 30
+        played = effect(camera)
+        assert played is not None
+        self.assertLess(np.abs(played.astype(int) - recorded).mean(), 3)
+        ((shown, view, _),) = sink.published
+        self.assertEqual(view, "source")
+        np.testing.assert_array_equal(shown, camera[:, ::-1])
+        # white balance samples the picture that view shows
+        assert effect._source is not None
+        np.testing.assert_array_equal(effect._source, shown)
+
     def effect(self, profile: Profile, sink: Sink) -> ProfileEffect:
         effect = ProfileEffect(
             profile, StartupSettings(out_width=64, out_height=48), preview=sink

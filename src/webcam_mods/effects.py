@@ -309,7 +309,8 @@ class ProfileEffect:
     skips orientation, noise reduction, tracking and background; with the
     presenter on, the camera picture is oriented, cleaned, lit and graded, then
     placed over the output-sized screen before overlays. The recorder keeps finished frames; while
-    it replays, they replace the whole pipeline. Updates are queued by any thread
+    it replays, they replace the whole pipeline and only the source view follows the
+    camera. Updates are queued by any thread
     and applied on the processing thread before a frame; one that fails, there or on
     its first frame, is undone with a warning. Source, original and mask
     preview frames are encoded only while the app shows them.
@@ -623,9 +624,14 @@ class ProfileEffect:
         with self._record_lock:
             replaying = self.recorder.replaying
             if replaying:
-                # the recording stands in for the camera; nothing else runs
+                # the recording stands in for the camera; no effects run
                 result: Frame | None = self.recorder.engage(frame)
-        if not replaying:
+        if replaying:
+            # Camera view and white balance still follow the camera
+            source = self._orient_source(frame)
+            if self._preview is not None and self._preview.wants("source"):
+                self._preview.publish(source, "source")
+        else:
             result = self._process(frame)
             if result is not None:
                 with self._record_lock:
@@ -657,11 +663,15 @@ class ProfileEffect:
         self._fallback = None
         return result
 
+    def _orient_source(self, frame: Frame) -> Frame:
+        if self._profile.source == "camera":
+            frame = _orient(frame, self._profile)
+        self._source = frame
+        return frame
+
     def _render(self, frame: Frame) -> Frame | None:
         profile = self._profile
-        if profile.source == "camera":
-            frame = _orient(frame, profile)
-        source = self._source = frame
+        source = frame = self._orient_source(frame)
         if profile.source == "camera":
             # whole frames, so framing changes never restart the averaging
             frame = self._denoise(frame, profile)
