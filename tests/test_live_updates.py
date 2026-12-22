@@ -1,8 +1,10 @@
 """Running sessions apply live profile changes without reopening devices."""
 
+from dataclasses import replace
 from pathlib import Path
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import Mock, patch
 
@@ -10,8 +12,29 @@ import numpy as np
 
 from webcam_mods.control import Controller
 from webcam_mods.effects import ProfileEffect
+from webcam_mods.input.input import AdapterMetadata, FrameInput
 from webcam_mods.profiles import RESTART_FIELDS, Profile, ProfileStore
 from webcam_mods.settings import StartupSettings
+
+
+class FakeCamera(FrameInput):
+    def __init__(self) -> None:
+        super().__init__(width=64, height=48, fps=30, device="fake")
+        self.open = False
+
+    def setup(self) -> AdapterMetadata:
+        self.open = True
+        return {"width": 64, "height": 48, "fps": 30}
+
+    def frame(self) -> np.ndarray:
+        time.sleep(0.005)
+        return np.full((48, 64, 3), 10, np.uint8)
+
+    def is_setup(self) -> bool:
+        return self.open
+
+    def teardown(self, *args: object, **kwargs: object) -> None:
+        self.open = False
 
 
 class ControllerLiveUpdateTests(unittest.TestCase):
@@ -106,6 +129,43 @@ class ControllerLiveUpdateTests(unittest.TestCase):
         )
         self.assertFalse(
             {"effect", "track", "brightness", "mirror", "segmentation"} & RESTART_FIELDS
+        )
+
+    def test_a_refused_setting_is_reported_by_a_real_session(self) -> None:
+        running, reported = threading.Event(), threading.Event()
+
+        def emit(event: dict[str, object]) -> None:
+            self.events.append(event)
+            if event["event"] == "warning":
+                reported.set()
+            elif controller.state == "running":
+                running.set()
+
+        profile = Profile(width=64, height=48)
+        controller = Controller(self.store, emit)
+        self.addCleanup(controller.stop)
+        with (
+            patch("webcam_mods.capture.create_camera", return_value=FakeCamera()),
+            patch("webcam_mods.camera_controls.CameraControls"),
+            patch(
+                "webcam_mods.mods.gestures.model_path",
+                side_effect=RuntimeError("offline"),
+            ),
+        ):
+            controller.start(profile, "preview")
+            self.assertTrue(running.wait(5), self.events)
+            controller.update(replace(profile, reactions=True))
+            self.assertTrue(reported.wait(5))
+            controller.stop()
+        self.assertIn(
+            {
+                "event": "undone",
+                "data": {
+                    "failed": {"reactions": True},
+                    "restored": {"reactions": False},
+                },
+            },
+            self.events,
         )
 
 
@@ -282,6 +342,23 @@ class ProfileEffectLiveTests(unittest.TestCase):
         self.assertEqual(effect.profile, Profile())
         self.assertEqual(warnings, ["Could not apply settings: offline"])
         self.assertEqual(undone, [(profile, Profile())])
+
+    def test_edits_waiting_behind_a_refused_one_still_apply(self) -> None:
+        warnings: list[str] = []
+        effect = self.effect(Profile(), on_warning=warnings.append)
+        effect(self.frame)
+
+        def stalled(*_: object) -> str:
+            # the user moves on while the download hangs; the app still sends all
+            effect.update(Profile(reactions=True, brightness=5))
+            raise RuntimeError("offline")
+
+        with patch("webcam_mods.mods.gestures.model_path", side_effect=stalled):
+            effect.update(Profile(reactions=True))
+            effect(self.frame)
+            self.assertTrue(np.all(effect(self.frame) == 15))
+        self.assertEqual(effect.profile, Profile(brightness=5))
+        self.assertEqual(warnings, ["Could not apply settings: offline"])
 
     def test_failed_restore_reports_the_first_error(self) -> None:
         effect = self.effect(Profile())

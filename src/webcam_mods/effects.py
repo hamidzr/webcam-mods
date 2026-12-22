@@ -1,6 +1,7 @@
 """Owned effect composition: tracking, background, color, then overlays."""
 
 from contextlib import ExitStack
+from dataclasses import fields, replace
 import threading
 import time
 from typing import TYPE_CHECKING, Callable, Protocol, TypedDict, cast
@@ -29,7 +30,7 @@ from webcam_mods.mods.touchup import smooth_skin
 from webcam_mods.mods.video_background import LoopingVideo
 from webcam_mods.mods.video_mods import brighten, crop_rect, resize_and_pad
 from webcam_mods.output.native_preview import Guides
-from webcam_mods.profiles import Profile
+from webcam_mods.profiles import HARDWARE_FIELDS, Profile
 from webcam_mods.stats import RateMeter
 from webcam_mods.utils.video import Frame
 from webcam_mods.settings import StartupSettings
@@ -611,9 +612,29 @@ class ProfileEffect:
         except Exception as cause:
             # such as a background file deleted since; report what went wrong first
             raise error from cause
+        self._drop_from_pending(failed, profile)
         if self._on_undone is not None:
             self._on_undone(failed, profile)
         self._reject(error)
+
+    def _drop_from_pending(self, failed: Profile, restored: Profile) -> None:
+        """Take refused settings out of a waiting update, so its other edits apply."""
+        with self._lock:
+            pending = self._pending
+            if pending is None:
+                return
+            refused = {
+                field.name: getattr(restored, field.name)
+                for field in fields(Profile)
+                if field.name not in HARDWARE_FIELDS
+                and getattr(failed, field.name) != getattr(restored, field.name)
+                and getattr(pending, field.name) == getattr(failed, field.name)
+            }
+            try:
+                self._pending = replace(pending, **refused)
+            except ValueError as error:
+                # the mix is invalid; the update stays whole and may be undone too
+                logger.debug(f"kept the waiting update: {error}")
 
     def _reject(self, error: Exception) -> None:
         logger.error(f"failed to apply settings: {error}")

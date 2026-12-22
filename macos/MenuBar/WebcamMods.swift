@@ -855,6 +855,8 @@ final class SessionModel: ObservableObject {
     // a refused edit goes back in the controls too, or every later edit resends it;
     // settings changed again since then stay
     private func undo(failed: [String: Any], restored: [String: Any]) {
+        // the controls already hold the next session's settings
+        guard !restartAfterStop else { return }
         var settings = config.json
         for (name, value) in failed {
             guard let earlier = restored[name],
@@ -1432,6 +1434,10 @@ final class SessionModel: ObservableObject {
         model.consume(Data("{\"event\":\"undone\",\"data\":{\"failed\":{\"reactions\":true,\"brightness\":65,\"crop\":[0,0,0.5,0.5]},\"restored\":{\"reactions\":false,\"brightness\":60,\"crop\":null}}}\n".utf8))
         model.consume(Data("{\"event\":\"warning\",\"data\":{\"message\":\"Could not apply settings: hands\"}}\n".utf8))
         try check(!model.config.reactions && model.config.crop == nil && model.config.brightness == 70, "An undone edit goes back in the controls, newer edits stay")
+        model.restartAfterStop = true
+        model.consume(Data("{\"event\":\"undone\",\"data\":{\"failed\":{\"brightness\":70},\"restored\":{\"brightness\":0}}}\n".utf8))
+        model.restartAfterStop = false
+        try check(model.config.brightness == 70, "A late undo leaves the next session's settings alone")
         for _ in 0..<2 { model.consume(Data("{\"id\":\(model.nextID),\"result\":{\"state\":\"running\"}}\n".utf8)) }
         try check(model.sessionConfig?.brightness == 70 && model.sessionConfig?.reactions == false && model.sessionConfig?.crop == nil && model.error == "Could not apply settings: hands", "The worker gets the reverted settings and the warning stays")
         model.pushLiveSettings()
