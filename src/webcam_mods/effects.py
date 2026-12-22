@@ -310,7 +310,8 @@ class ProfileEffect:
     presenter on, the camera picture is oriented, cleaned, lit and graded, then
     placed over the output-sized screen before overlays. The recorder keeps finished frames; while
     it replays, they replace the whole pipeline. Updates are queued by any thread
-    and applied on the processing thread before a frame. Source, original and mask
+    and applied on the processing thread before a frame; one that fails, there or on
+    its first frame, is undone with a warning. Source, original and mask
     preview frames are encoded only while the app shows them.
     """
 
@@ -329,6 +330,8 @@ class ProfileEffect:
         self.stats = RateMeter()
         self._lock = threading.Lock()
         self._pending: Profile | None = None
+        # settings to return to while the newest update has not finished a frame
+        self._fallback: Profile | None = None
         self._image: tuple[str, Frame | None] | None = None
         # looping video background, opened and closed on the processing thread
         self._video: LoopingVideo | None = None
@@ -579,13 +582,20 @@ class ProfileEffect:
             pending, self._pending = self._pending, None
         if pending is None:
             return
+        previous = self._profile
         try:
-            self._apply(pending, self._profile)
+            self._apply(pending, previous)
         except Exception as error:
-            # keep the session running on the components that still work
-            logger.error(f"failed to apply settings: {error}")
-            if self._on_warning is not None:
-                self._on_warning(f"Could not apply settings: {error}")
+            # the failed update may have closed or changed some components
+            self._apply(previous, pending)
+            self._reject(error)
+        else:
+            self._fallback = previous
+
+    def _reject(self, error: Exception) -> None:
+        logger.error(f"failed to apply settings: {error}")
+        if self._on_warning is not None:
+            self._on_warning(f"Could not apply settings: {error}")
 
     def recording(self) -> dict[str, str | float]:
         """Recorder state and recorded seconds."""
@@ -633,6 +643,21 @@ class ProfileEffect:
                 raise
             self._initialized = True
         self._apply_pending()
+        try:
+            result = self._render(frame)
+        except Exception as error:
+            # models load on their first frame; a session outlives an update whose
+            # model cannot load, but not a failure of settings that worked before
+            previous, self._fallback = self._fallback, None
+            if previous is None:
+                raise
+            self._apply(previous, self._profile)
+            result = self._render(frame)
+            self._reject(error)
+        self._fallback = None
+        return result
+
+    def _render(self, frame: Frame) -> Frame | None:
         profile = self._profile
         if profile.source == "camera":
             frame = _orient(frame, profile)

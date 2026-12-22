@@ -159,6 +159,78 @@ class ProfileEffectLiveTests(unittest.TestCase):
         self.assertEqual(warnings, ["Could not apply settings: no model"])
         self.assertEqual(effect.profile, Profile(brightness=5))
 
+    def test_failed_update_restores_every_setting(self) -> None:
+        old, warnings = Profile(effect="color", color=80), []
+        segmenter = Mock()
+        segmenter.predict.side_effect = lambda frame: np.zeros(
+            frame.shape[:2], np.float32
+        )
+        with patch(
+            "webcam_mods.mods.person_segmentation.MediaPipeSegmenter",
+            return_value=segmenter,
+        ):
+            effect = self.effect(old, on_warning=warnings.append)
+            expected = effect(self.frame)
+            assert expected is not None
+            # the background changes before gesture reactions fail to start
+            with patch(
+                "webcam_mods.effects.Reactions", side_effect=RuntimeError("no hands")
+            ):
+                effect.update(Profile(effect="color", color=200, reactions=True))
+                np.testing.assert_array_equal(effect(self.frame), expected)
+            # a segmentation switch closes the old model before the new one fails;
+            # the room must stay hidden
+            with patch(
+                "webcam_mods.mods.person_segmentation.VisionSegmenter",
+                side_effect=RuntimeError("no vision"),
+            ):
+                effect.update(Profile(effect="color", color=80, segmentation="vision"))
+                np.testing.assert_array_equal(effect(self.frame), expected)
+        self.assertEqual(
+            warnings,
+            [
+                "Could not apply settings: no hands",
+                "Could not apply settings: no vision",
+            ],
+        )
+        self.assertEqual(effect.profile, old)
+
+    def test_model_that_cannot_load_undoes_the_update(self) -> None:
+        for name, target in (
+            ("reactions", "webcam_mods.mods.gestures.model_path"),
+            ("eye_contact", "webcam_mods.mods.face_landmarks.model_path"),
+            ("track", "webcam_mods.mods.mp_face.FaceDetector.predict"),
+            (
+                "effect",
+                "webcam_mods.mods.person_segmentation.MediaPipeSegmenter.predict",
+            ),
+        ):
+            value = {"eye_contact": 50, "effect": "blur"}.get(name, True)
+            with (
+                self.subTest(name=name),
+                patch(target, side_effect=RuntimeError("offline")),
+            ):
+                warnings: list[str] = []
+                effect = self.effect(Profile(brightness=5), on_warning=warnings.append)
+                effect(self.frame)
+                effect.update(Profile(brightness=30, **{name: value}))
+                self.assertTrue(np.all(effect(self.frame) == 15))
+                self.assertEqual(warnings, ["Could not apply settings: offline"])
+                # later edits still apply
+                effect.update(Profile(brightness=7))
+                self.assertTrue(np.all(effect(self.frame) == 17))
+                # settings the session started with still fail loudly
+                with self.assertRaisesRegex(RuntimeError, "offline"):
+                    self.effect(Profile(**{name: value}))(self.frame)
+
+    def test_established_settings_still_fail_loudly(self) -> None:
+        effect = self.effect(Profile())
+        effect.update(Profile(brightness=5))
+        effect(self.frame)
+        with patch.object(effect, "color", side_effect=RuntimeError("broken")):
+            with self.assertRaisesRegex(RuntimeError, "broken"):
+                effect(self.frame)
+
     def test_unreadable_image_fails_at_update_time(self) -> None:
         effect = self.effect(Profile())
         with patch("webcam_mods.effects.cv2.imread", return_value=None):

@@ -108,6 +108,9 @@ blur, color, tracking, brightness, color adjustments, mirror, vertical flip, cro
 framing, segmentation, processing and smoothing.
 Background mode changes keep the loaded segmentation model; segmentation, processing
 or smoothing changes reload it, and tracking loads or releases face detection.
+A change that cannot apply, such as an effect whose model fails to download, is
+undone as a whole with a warning and the camera keeps running on the settings before
+it; the same failure in the settings a session starts with ends the session.
 Camera, capture size/FPS, capture backend, rotation, output destination, output
 size/FPS, processing FPS, repeat mode and loading picture shape the session. Editing them
 while running shows Restart camera, which stops, refreshes camera inventory and
