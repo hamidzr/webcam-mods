@@ -240,6 +240,26 @@ class ProfileEffectLiveTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "offline"):
                     effect(self.frame)
 
+    def test_edits_during_a_loop_are_undone_to_settings_that_worked(self) -> None:
+        warnings: list[str] = []
+        effect = self.effect(Profile(), on_warning=warnings.append)
+        effect.record("record")
+        effect(self.frame)
+        effect.record("replay")
+        with patch(
+            "webcam_mods.mods.gestures.model_path", side_effect=RuntimeError("offline")
+        ):
+            for profile in (
+                Profile(reactions=True),
+                Profile(reactions=True, brightness=5),
+            ):
+                effect.update(profile)
+                effect(self.frame)
+            effect.record("stop")
+            np.testing.assert_array_equal(effect(self.frame), self.frame)
+        self.assertEqual(effect.profile, Profile())
+        self.assertEqual(warnings, ["Could not apply settings: offline"])
+
     def test_failed_restore_reports_the_first_error(self) -> None:
         effect = self.effect(Profile())
         effect(self.frame)

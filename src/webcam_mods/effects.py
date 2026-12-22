@@ -319,7 +319,8 @@ class ProfileEffect:
     it replays, they replace the whole pipeline and only the source view follows the
     camera. Updates are queued by any thread
     and applied on the processing thread before a frame; one that fails, there or on
-    its first frame, is undone with a warning. Source, original and mask
+    its first frame, is undone with a warning, unless that would show a room the
+    update was meant to hide. Source, original and mask
     preview frames are encoded only while the app shows them.
     """
 

@@ -111,8 +111,8 @@ or smoothing changes reload it, and tracking loads or releases face detection.
 A change that cannot apply, such as an effect whose model fails to download, is
 undone with a warning and the camera keeps running on the picture settings before it;
 camera hardware controls changed with it stay changed. The session ends instead when
-the model for a background or presenter cutout cannot be downloaded and the settings
-before it showed the room, or when the settings a session starts with fail.
+a change meant to hide the room behind a background or presenter cutout fails on its
+first frame, or when the settings a session starts with fail.
 Camera, capture size/FPS, capture backend, rotation, output destination, output
 size/FPS, processing FPS, repeat mode and loading picture shape the session. Editing them
 while running shows Restart camera, which stops, refreshes camera inventory and
@@ -132,8 +132,8 @@ is nothing to save until the camera is back. Record loop keeps what calls see in
 256 MiB (about a minute at 720p), and stops on its own when full. Play loop sends
 the recording on repeat instead of the camera, for stepping away, and skips the
 effect pipeline meanwhile; Camera view keeps showing the camera, so you can check
-yourself before Back to live returns. Edits made meanwhile show in calls once live. The preview marks Recording and
-Playing loop. Recordings last until the camera stops or restarts. Narrow windows
+yourself before Back to live returns. Edits made meanwhile show in
+calls once live. The preview marks Recording and Playing loop. Recordings last until the camera stops or restarts. Narrow windows
 show these buttons as icons.
 
 Background choices are original, blur, solid color, image or video and spotlight.
@@ -445,8 +445,10 @@ the helper available.
 running session, and when capture/output fields differ from the running session
 (`RESTART_FIELDS` in `profiles.py`). Unreadable background images fail the request.
 Accepted updates apply on the processing thread before the next frame; the latest
-update wins. If applying fails there, the session keeps running with its previous
-components and emits `{"event":"warning","data":{"message":...}}`.
+update wins. If applying or the first frame after it fails, the session goes back to
+the picture settings before it and emits `{"event":"warning","data":{"message":...}}`;
+a first-frame failure that would leave the room visible after a change meant to hide
+it ends the session with an error.
 
 `preview.get` encodes only the requested view; requesting a different view drops the
 held frame. Source frames carry `guides`, a map of name to normalized
