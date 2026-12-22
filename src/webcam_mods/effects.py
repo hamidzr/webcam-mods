@@ -330,10 +330,13 @@ class ProfileEffect:
         settings: StartupSettings,
         *,
         on_warning: Callable[[str], None] | None = None,
+        on_undone: Callable[[Profile, Profile], None] | None = None,
         preview: PreviewSink | None = None,
     ) -> None:
         self._profile, self._settings = profile, settings
         self._on_warning = on_warning
+        # called with the settings that failed and the ones restored
+        self._on_undone = on_undone
         self._preview = preview
         # processed frames per second and effect time
         self.stats = RateMeter()
@@ -608,6 +611,8 @@ class ProfileEffect:
         except Exception as cause:
             # such as a background file deleted since; report what went wrong first
             raise error from cause
+        if self._on_undone is not None:
+            self._on_undone(failed, profile)
         self._reject(error)
 
     def _reject(self, error: Exception) -> None:

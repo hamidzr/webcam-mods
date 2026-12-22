@@ -1,6 +1,6 @@
 """Local JSONL control worker. Stdout contains protocol messages only."""
 
-from dataclasses import replace
+from dataclasses import asdict, replace
 from importlib.metadata import version
 import json
 from pathlib import Path
@@ -8,7 +8,12 @@ import sys
 import threading
 from typing import TYPE_CHECKING, Any, Callable
 
-from webcam_mods.profiles import RESTART_FIELDS, Profile, ProfileStore
+from webcam_mods.profiles import (
+    HARDWARE_FIELDS,
+    RESTART_FIELDS,
+    Profile,
+    ProfileStore,
+)
 from webcam_mods.protocol import RequestFailure, read_requests
 from webcam_mods.output.native_preview import VIEWS, NativePreview
 from webcam_mods.stats import RateMeter
@@ -37,6 +42,7 @@ def run_profile(
     on_effect: Callable[["ProfileEffect"], None] | None = None,
     on_controls: Callable[["CameraControls"], None] | None = None,
     on_warning: Callable[[str], None] | None = None,
+    on_undone: Callable[[Profile, Profile], None] | None = None,
     preview: "PreviewSink | None" = None,
     should_pause: Callable[[], bool] | None = None,
 ) -> None:
@@ -77,7 +83,9 @@ def run_profile(
     if controls is not None and on_controls is not None:
         on_controls(controls)
     # the effect owns orientation; flips change while running, rotation restarts
-    effect = ProfileEffect(profile, settings, on_warning=on_warning, preview=preview)
+    effect = ProfileEffect(
+        profile, settings, on_warning=on_warning, on_undone=on_undone, preview=preview
+    )
     if on_effect is not None:
         on_effect(effect)
 
@@ -268,6 +276,24 @@ class Controller:
             def warning(message: str) -> None:
                 self.emit({"event": "warning", "data": {"message": message}})
 
+            def undone(failed: Profile, restored: Profile) -> None:
+                before, after = asdict(failed), asdict(restored)
+                # the camera keeps its hardware controls, so the app must too
+                names = [
+                    name
+                    for name in before
+                    if before[name] != after[name] and name not in HARDWARE_FIELDS
+                ]
+                self.emit(
+                    {
+                        "event": "undone",
+                        "data": {
+                            "failed": {name: before[name] for name in names},
+                            "restored": {name: after[name] for name in names},
+                        },
+                    }
+                )
+
             def source_ready(source: FrameInput) -> None:
                 with self.lock:
                     self.source = source
@@ -313,6 +339,7 @@ class Controller:
                             on_effect=effect_ready,
                             on_controls=controls_ready,
                             on_warning=warning,
+                            on_undone=undone,
                             preview=preview,
                             should_pause=paused.is_set,
                         )

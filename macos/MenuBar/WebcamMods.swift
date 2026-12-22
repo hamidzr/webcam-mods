@@ -852,6 +852,20 @@ final class SessionModel: ObservableObject {
         settingsWarning = nil
     }
 
+    // a refused edit goes back in the controls too, or every later edit resends it;
+    // settings changed again since then stay
+    private func undo(failed: [String: Any], restored: [String: Any]) {
+        var settings = config.json
+        for (name, value) in failed {
+            guard let earlier = restored[name],
+                  (settings[name] as? NSObject ?? NSNull()).isEqual(value) else { continue }
+            settings[name] = earlier is NSNull ? nil : earlier
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: settings),
+              let reverted = try? JSONDecoder().decode(Configuration.self, from: data) else { return }
+        config = reverted
+    }
+
     private func workerCrashed(_ status: Int32, advice: String) {
         clearWarning()
         state = "error"
@@ -1029,6 +1043,9 @@ final class SessionModel: ObservableObject {
                 // start and pause report status right after warnings, which must stay readable
                 if let issue = data["error"] as? String { error = issue }
                 else if !active { error = nil }
+            } else if message["event"] as? String == "undone", let data = message["data"] as? [String: Any],
+                      let failed = data["failed"] as? [String: Any], let restored = data["restored"] as? [String: Any] {
+                undo(failed: failed, restored: restored)
             } else if message["event"] as? String == "warning", let data = message["data"] as? [String: Any] {
                 warn(data["message"] as? String)
             } else if let id = message["id"] as? Int, let callback = pending.removeValue(forKey: id) {
@@ -1409,6 +1426,14 @@ final class SessionModel: ObservableObject {
         model.consume(Data("{\"event\":\"warning\",\"data\":{\"message\":\"no adjustable focus\"}}\n".utf8))
         model.consume(Data("{\"id\":\(model.nextID),\"result\":{\"state\":\"running\"}}\n".utf8))
         try check(model.error == "no adjustable focus" && model.sessionConfig?.brightness == 60, "A warning about an edit outlives its reply")
+        model.config.brightness = 70
+        model.config.reactions = true
+        model.config.crop = [0, 0, 0.5, 0.5]
+        model.consume(Data("{\"event\":\"undone\",\"data\":{\"failed\":{\"reactions\":true,\"brightness\":65,\"crop\":[0,0,0.5,0.5]},\"restored\":{\"reactions\":false,\"brightness\":60,\"crop\":null}}}\n".utf8))
+        model.consume(Data("{\"event\":\"warning\",\"data\":{\"message\":\"Could not apply settings: hands\"}}\n".utf8))
+        try check(!model.config.reactions && model.config.crop == nil && model.config.brightness == 70, "An undone edit goes back in the controls, newer edits stay")
+        for _ in 0..<2 { model.consume(Data("{\"id\":\(model.nextID),\"result\":{\"state\":\"running\"}}\n".utf8)) }
+        try check(model.sessionConfig?.brightness == 70 && model.sessionConfig?.reactions == false && model.sessionConfig?.crop == nil && model.error == "Could not apply settings: hands", "The worker gets the reverted settings and the warning stays")
         model.pushLiveSettings()
         try check(model.error == nil, "Going back to the running settings clears the warning")
         model.config.width = 640

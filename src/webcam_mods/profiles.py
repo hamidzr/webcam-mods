@@ -14,6 +14,8 @@ import tempfile
 import unicodedata
 from typing import Any, Iterator
 
+# set on the camera itself, not on the picture
+HARDWARE_FIELDS = frozenset({"camera_exposure", "camera_focus", "anti_flicker"})
 # fields that shape capture or output; changing them needs a session restart
 RESTART_FIELDS = frozenset(
     {

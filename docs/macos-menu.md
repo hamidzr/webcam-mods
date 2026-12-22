@@ -109,7 +109,8 @@ framing, segmentation, processing and smoothing.
 Background mode changes keep the loaded segmentation model; segmentation, processing
 or smoothing changes reload it, and tracking loads or releases face detection.
 A change that cannot apply, such as an effect whose model fails to download, is
-undone with a warning and the camera keeps running on the picture settings before it;
+undone with a warning and the camera keeps running on the picture settings before it,
+which the controls show again;
 camera hardware controls changed with it stay changed. The session ends instead when
 a change meant to hide the room behind a background or presenter cutout fails on its
 first frame, or when the settings a session starts with fail.
@@ -446,7 +447,9 @@ running session, and when capture/output fields differ from the running session
 (`RESTART_FIELDS` in `profiles.py`). Unreadable background images fail the request.
 Accepted updates apply on the processing thread before the next frame; the latest
 update wins. If applying or the first frame after it fails, the session goes back to
-the picture settings before it and emits `{"event":"warning","data":{"message":...}}`;
+the picture settings before it and emits
+`{"event":"undone","data":{"failed":{...},"restored":{...}}}`, holding only the picture
+settings that differ, then `{"event":"warning","data":{"message":...}}`;
 a first-frame failure that would leave the room visible after a change meant to hide
 it ends the session with an error.
 

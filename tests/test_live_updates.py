@@ -26,6 +26,7 @@ class ControllerLiveUpdateTests(unittest.TestCase):
         def runner(profile, stop, ready, source_ready, **callbacks):
             callbacks["on_effect"](self.effect)
             self.warn = callbacks["on_warning"]
+            self.undone = callbacks["on_undone"]
             ready()
             self.started.set()
             stop.wait(5)
@@ -81,6 +82,22 @@ class ControllerLiveUpdateTests(unittest.TestCase):
         self.controller.stop()
         with self.assertRaisesRegex(RuntimeError, "no running session"):
             self.controller.dispatch("session.update", {"config": {}})
+
+    def test_undone_settings_are_reported_without_camera_hardware(self) -> None:
+        self.start(Profile())
+        self.undone(
+            Profile(reactions=True, brightness=5, camera_focus=40), Profile(crop=None)
+        )
+        self.assertEqual(
+            self.events[-1],
+            {
+                "event": "undone",
+                "data": {
+                    "failed": {"brightness": 5, "reactions": True},
+                    "restored": {"brightness": 0, "reactions": False},
+                },
+            },
+        )
 
     def test_restart_fields_cover_capture_and_output_shape(self) -> None:
         self.assertTrue(
@@ -242,7 +259,12 @@ class ProfileEffectLiveTests(unittest.TestCase):
 
     def test_edits_during_a_loop_are_undone_to_settings_that_worked(self) -> None:
         warnings: list[str] = []
-        effect = self.effect(Profile(), on_warning=warnings.append)
+        undone: list[tuple[Profile, Profile]] = []
+        effect = self.effect(
+            Profile(),
+            on_warning=warnings.append,
+            on_undone=lambda *profiles: undone.append(profiles),
+        )
         effect.record("record")
         effect(self.frame)
         effect.record("replay")
@@ -259,6 +281,7 @@ class ProfileEffectLiveTests(unittest.TestCase):
             np.testing.assert_array_equal(effect(self.frame), self.frame)
         self.assertEqual(effect.profile, Profile())
         self.assertEqual(warnings, ["Could not apply settings: offline"])
+        self.assertEqual(undone, [(profile, Profile())])
 
     def test_failed_restore_reports_the_first_error(self) -> None:
         effect = self.effect(Profile())
