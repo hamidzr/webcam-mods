@@ -407,7 +407,8 @@ class ProfileEffect:
             # screens get no background effect, so their file is never read
             if profile.source == "camera" and profile.effect == "image":
                 self._load_image(profile.image_path)
-            if profile.look == "custom":
+            # a look at strength 0 is off, so its file is never read
+            if profile.look == "custom" and profile.look_strength:
                 self._load_cube(profile.look_path)
             if profile.logo_path:
                 self._load_logo(profile.logo_path)

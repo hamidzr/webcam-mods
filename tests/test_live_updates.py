@@ -874,6 +874,18 @@ class ProfileEffectLiveTests(unittest.TestCase):
                         effect(self.frame)
                     undone.assert_not_called()
 
+    def test_missing_look_file_at_strength_zero_does_not_block_edits(self) -> None:
+        off = Profile(look="custom", look_path="/missing/look.cube", look_strength=0)
+        undone = Mock()
+        effect = self.effect(off, on_undone=undone)
+        effect(self.frame)
+        effect.update(replace(off, brightness=5))
+        self.assertTrue(np.all(effect(self.frame) == 15))
+        undone.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "look file"):
+            effect.update(replace(off, look_strength=50))
+        self.assertTrue(np.all(effect(self.frame) == 15))
+
     def test_refused_file_is_reported_as_undone(self) -> None:
         color = Profile(effect="color")
         with patch("webcam_mods.entry.BackgroundEffect") as background:
