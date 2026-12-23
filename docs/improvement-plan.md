@@ -22,21 +22,19 @@ returns nothing or is unplugged during a pause. Three independent reviews of the
 | 7 | Going back to spotlight or an unblurred background after a failure counted as hiding the room | privacy | `src/webcam_mods/effects.py` `_hides_room`; `tests/test_live_updates.py` | done 7af1178 |
 | 8 | A background that failed while loading was undone with a warning, which put the plain room back in calls | privacy | `src/webcam_mods/effects.py` `_end_if_exposed`; `tests/test_live_updates.py` | done e572da7 |
 | 9 | Undoing a refused blur at strength 1 also dropped a stronger blur sent while its model loaded | privacy | `src/webcam_mods/effects.py` `_drop_from_pending`; `tests/test_live_updates.py` | done 808d0b5 |
+| 10 | Choosing a background file that cannot be read was refused and the camera kept running with the room visible; owner decision: end the session, unless a background that hides the room is already on | privacy | `src/webcam_mods/effects.py` `update`; `tests/test_live_updates.py` | done 8dc2223 |
 
 Below the cutline:
 
-1. Choosing a background file that cannot be read is refused and the camera keeps
-   running with the room visible. Documented, as nothing changed yet. Ending the
-   session there too is a product decision.
-2. Mask view shows "Waiting for video..." while a loop plays, and Compare labels the
+1. Mask view shows "Waiting for video..." while a loop plays, and Compare labels the
    loop "Original" (read, not reproduced). Recommended: label both as the loop.
-3. Camera view keeps its last picture while paused (read, not reproduced).
+2. Camera view keeps its last picture while paused (read, not reproduced).
    Recommended: show the paused state there.
-4. Camera hardware controls are sent once and not again after Resume video. Needs a
+3. Camera hardware controls are sent once and not again after Resume video. Needs a
    real camera to know whether any model forgets them.
-5. A background, logo or look file edited under the same path stays cached until
+4. A background, logo or look file edited under the same path stays cached until
    another file is chosen. Recommended: compare the modification time.
-6. If a background file is deleted while in use and the update that replaces it fails,
+5. If a background file is deleted while in use and the update that replaces it fails,
    the session ends with the first error, as the old file cannot be read again.
 
 ## Documented-command round (2026-12-12)
