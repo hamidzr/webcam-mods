@@ -457,6 +457,25 @@ class ProfileEffectLiveTests(unittest.TestCase):
         self.assertEqual(effect.profile, Profile(brightness=5))
         self.assertEqual(warnings, ["Could not apply settings: offline"])
 
+    def test_waiting_edit_that_hides_the_room_is_not_dropped(self) -> None:
+        warnings: list[str] = []
+        effect = self.effect(Profile(), on_warning=warnings.append)
+        effect(self.frame)
+
+        def stalled(*_: object) -> None:
+            # a kernel of 1 blurs nothing; the user raises it while the model loads
+            effect.update(Profile(effect="blur", blur_kernel=31))
+            raise RuntimeError("offline")
+
+        with patch(
+            "webcam_mods.mods.person_segmentation.MediaPipeSegmenter.predict",
+            side_effect=stalled,
+        ):
+            effect.update(Profile(effect="blur", blur_kernel=1))
+            with self.assertRaisesRegex(RuntimeError, "room does not show.*offline"):
+                effect(self.frame)
+        self.assertEqual(warnings, [])
+
     def test_failed_restore_reports_the_first_error(self) -> None:
         effect = self.effect(Profile())
         effect(self.frame)

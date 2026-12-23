@@ -625,12 +625,14 @@ class ProfileEffect:
         except Exception as cause:
             # such as a background file deleted since; report what went wrong first
             raise error from cause
-        self._drop_from_pending(failed, profile)
+        self._drop_from_pending(failed, profile, error)
         if self._on_undone is not None:
             self._on_undone(failed, profile)
         self._reject(error)
 
-    def _drop_from_pending(self, failed: Profile, restored: Profile) -> None:
+    def _drop_from_pending(
+        self, failed: Profile, restored: Profile, error: Exception
+    ) -> None:
         """Take refused settings out of a waiting update, so its other edits apply."""
         with self._lock:
             pending = self._pending
@@ -644,10 +646,14 @@ class ProfileEffect:
                 and getattr(pending, field.name) == getattr(failed, field.name)
             }
             try:
-                self._pending = replace(pending, **refused)
-            except ValueError as error:
+                remaining = replace(pending, **refused)
+            except ValueError as cause:
                 # the mix is invalid; the update stays whole and may be undone too
-                logger.debug(f"kept the waiting update: {error}")
+                logger.debug(f"kept the waiting update: {cause}")
+                return
+            # the waiting update may hide the room only with the refused settings
+            _end_if_exposed(pending, remaining, error)
+            self._pending = remaining
 
     def _reject(self, error: Exception) -> None:
         logger.error(f"failed to apply settings: {error}")

@@ -114,7 +114,9 @@ which the controls show again;
 camera hardware controls changed with it stay changed. The session ends instead when
 a change meant to hide the room behind a background or presenter cutout fails while
 loading or on its first frame, even while a loop plays, or when the settings a session
-starts with fail. The camera is released and the error names what failed.
+starts with fail. The camera is released and the error names what failed. A background
+file that cannot be read is refused when you choose it, before the picture changes, and
+the camera keeps running.
 Camera, capture size/FPS, capture backend, rotation, output destination, output
 size/FPS, processing FPS, repeat mode and loading picture shape the session. Editing them
 while running shows Restart camera, which stops, refreshes camera inventory and
