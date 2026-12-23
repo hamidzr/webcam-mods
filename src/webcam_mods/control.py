@@ -185,6 +185,8 @@ class Controller:
         self.output_fps: float | None = None
         self.profile: Profile | None = None
         self.effect: ProfileEffect | None = None
+        # newest edit made while the session starts, before its effect exists
+        self.early_update: Profile | None = None
         self.controls: CameraControls | None = None
         self.sent = RateMeter()
         # last video frame sent to the output, for snapshots; never the loading picture
@@ -197,6 +199,7 @@ class Controller:
     def _clear_preview(self) -> None:
         self.output_fps = None
         self.effect = None
+        self.early_update = None
         self.controls = None
         self.delivered = None
         if self.preview is not None:
@@ -265,8 +268,22 @@ class Controller:
 
             def effect_ready(effect: ProfileEffect) -> None:
                 with self.lock:
-                    if self.preview is preview and not self.stop_event.is_set():
-                        self.effect = effect
+                    if self.preview is not preview or self.stop_event.is_set():
+                        return
+                    self.effect = effect
+                    early, self.early_update = self.early_update, None
+                    if early is None:
+                        return
+                    try:
+                        effect.update(early)
+                    except Exception as error:
+                        # the request was already accepted, so report it as undone
+                        self.profile = profile
+                        undone(early, profile)
+                        warning(f"Could not apply settings: {error}")
+                        return
+                    if self.controls is not None:
+                        self.controls.update(early)
 
             def controls_ready(controls: "CameraControls") -> None:
                 with self.lock:
@@ -368,9 +385,14 @@ class Controller:
         """Apply live settings to the running session without reopening devices."""
         with self.lock:
             effect, running = self.effect, self.profile
+            early = (
+                effect is None
+                and self.state == "starting"
+                and self._native_runner is not None
+            )
             if (
                 self.state not in ("starting", "running")
-                or effect is None
+                or (effect is None and not early)
                 or running is None
             ):
                 raise RuntimeError("no running session to update")
@@ -381,6 +403,9 @@ class Controller:
             )
             if changed:
                 raise ValueError(f"restart required to change {', '.join(changed)}")
+            if effect is None:
+                self.early_update = self.profile = profile
+                return self.status()
             effect.update(profile)
             if self.controls is not None:
                 self.controls.update(profile)

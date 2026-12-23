@@ -452,7 +452,8 @@ running session, and when capture/output fields differ from the running session
 (`RESTART_FIELDS` in `profiles.py`). An unreadable background
 file fails the request while the newest settings hide the room; otherwise the request
 is accepted and applying it fails as below. A shared screen ignores the file.
-Accepted updates apply on the processing thread before the next frame; the latest
+An update sent before the session has loaded waits for it; one refused then is reported
+as undone, as below. Accepted updates apply on the processing thread before the next frame; the latest
 update wins. If applying it or the first frame after it fails, the session goes back to
 the picture settings before it and emits
 `{"event":"undone","data":{"failed":{...},"restored":{...}}}`, holding only the picture

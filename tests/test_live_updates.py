@@ -213,6 +213,127 @@ class BackgroundFailureSessionTests(unittest.TestCase):
                     {"warning", "undone"} & {event["event"] for event in events}
                 )
 
+    def test_file_chosen_before_the_session_has_loaded(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        bad = {"effect": "image", "image_path": "/missing/bg.jpg"}
+        for start, state in (
+            (Profile(width=64, height=48), "error"),
+            (Profile(width=64, height=48, effect="blur"), "running"),
+        ):
+            with self.subTest(effect=start.effect):
+                events: list[dict[str, object]] = []
+                settled, loading = threading.Event(), threading.Event()
+
+                def emit(event: dict[str, object]) -> None:
+                    events.append(event)
+                    if (
+                        event["event"] == "status"
+                        and event["data"]["state"] == state  # type: ignore[index]
+                    ):
+                        settled.set()
+
+                def slow_effect(*args: object, **kwargs: object) -> ProfileEffect:
+                    loading.wait(5)
+                    return ProfileEffect(*args, **kwargs)  # type: ignore[arg-type]
+
+                controller = Controller(
+                    ProfileStore(Path(directory.name) / "profiles.db"), emit
+                )
+                self.addCleanup(controller.stop)
+                camera = FakeCamera()
+                with (
+                    patch("webcam_mods.capture.create_camera", return_value=camera),
+                    patch("webcam_mods.effects.ProfileEffect", slow_effect),
+                    patch("webcam_mods.camera_controls.CameraControls") as controls,
+                    patch("webcam_mods.entry.BackgroundEffect") as background,
+                ):
+                    background.return_value.side_effect = lambda frame: frame
+                    background.return_value.mask = None
+                    controller.start(start, "preview")
+                    with self.assertRaisesRegex(ValueError, "restart required"):
+                        controller.update(replace(start, width=128))
+                    controller.dispatch(
+                        "session.update", {"config": {**bad, "width": 64, "height": 48}}
+                    )
+                    loading.set()
+                    self.assertTrue(settled.wait(5), events)
+                    names = [event["event"] for event in events]
+                    if state == "error":
+                        self.assertFalse(camera.open)
+                        self.assertRegex(
+                            str(controller.status()["error"]),
+                            "room does not show.*could not be read",
+                        )
+                        self.assertNotIn("undone", names)
+                    else:
+                        self.assertIn("undone", names)
+                        self.assertIn("warning", names)
+                        self.assertEqual(controller.profile, start)
+                        controls.return_value.update.assert_not_called()
+                    controller.stop()
+
+    def test_background_chosen_before_the_session_has_loaded_applies(self) -> None:
+        loading, running = threading.Event(), threading.Event()
+
+        def runner(profile, stop, ready, source_ready, **callbacks):
+            loading.wait(5)
+            callbacks["on_controls"](controls)
+            callbacks["on_effect"](effect)
+            ready()
+            running.set()
+            stop.wait(5)
+
+        effect, controls = Mock(), Mock()
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        with patch("webcam_mods.control.run_profile", runner):
+            controller = Controller(
+                ProfileStore(Path(directory.name) / "profiles.db"), lambda _: None
+            )
+        self.addCleanup(controller.stop)
+        controller.start(Profile(), "preview")
+        controller.update(Profile(effect="color"))
+        controller.update(Profile(effect="blur"))
+        loading.set()
+        self.assertTrue(running.wait(5))
+        # only the newest edit counts
+        effect.update.assert_called_once_with(Profile(effect="blur"))
+        controls.update.assert_called_once_with(Profile(effect="blur"))
+        self.assertEqual(controller.profile, Profile(effect="blur"))
+
+    def test_unreadable_file_chosen_while_paused_ends_on_resume(self) -> None:
+        running, failed = threading.Event(), threading.Event()
+
+        def emit(event: dict[str, object]) -> None:
+            if event["event"] == "status":
+                state = event["data"]["state"]  # type: ignore[index]
+                {"running": running, "error": failed}.get(
+                    state, threading.Event()
+                ).set()
+
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        controller = Controller(
+            ProfileStore(Path(directory.name) / "profiles.db"), emit
+        )
+        self.addCleanup(controller.stop)
+        camera = FakeCamera()
+        with patch("webcam_mods.capture.create_camera", return_value=camera):
+            controller.start(Profile(), "preview")
+            self.assertTrue(running.wait(5))
+            controller.pause(True)
+            deadline = time.monotonic() + 5
+            while camera.open:
+                self.assertLess(time.monotonic(), deadline)
+                time.sleep(0.005)
+            controller.update(Profile(effect="image", image_path="/missing/bg.jpg"))
+            self.assertFalse(failed.wait(0.2))
+            controller.pause(False)
+            self.assertTrue(failed.wait(5))
+        self.assertFalse(camera.open)
+        self.assertRegex(str(controller.status()["error"]), "room does not show")
+
     def test_failed_background_releases_the_camera_and_can_start_again(self) -> None:
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -606,6 +727,22 @@ class ProfileEffectLiveTests(unittest.TestCase):
             effect(self.frame)
             with self.assertRaisesRegex(RuntimeError, "room does not show"):
                 effect(self.frame)
+
+            # a good background chosen meanwhile is kept instead
+            def choose_color_then_bad_file() -> None:
+                background.return_value.close.side_effect = None
+                effect.update(Profile(effect="color"))
+                with self.assertRaisesRegex(ValueError, "could not be read"):
+                    effect.update(Profile(effect="image", image_path="/missing/bg.jpg"))
+
+            background.return_value.close.side_effect = None
+            effect = self.effect(Profile(effect="blur"))
+            effect(self.frame)
+            background.return_value.close.side_effect = choose_color_then_bad_file
+            effect.update(Profile())
+            effect(self.frame)
+            effect(self.frame)
+            self.assertEqual(effect.profile, Profile(effect="color"))
 
     def test_background_file_that_becomes_unreadable(self) -> None:
         directory = tempfile.TemporaryDirectory()
