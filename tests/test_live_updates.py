@@ -169,6 +169,56 @@ class ControllerLiveUpdateTests(unittest.TestCase):
         )
 
 
+class BackgroundFailureSessionTests(unittest.TestCase):
+    def test_failed_background_releases_the_camera_and_can_start_again(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        events: list[dict[str, object]] = []
+        controller = Controller(
+            ProfileStore(Path(directory.name) / "profiles.db"), events.append
+        )
+        self.addCleanup(controller.stop)
+        cameras = [FakeCamera(), FakeCamera()]
+
+        def wait_for(state: str) -> None:
+            deadline = time.monotonic() + 5
+            while controller.status()["state"] != state:
+                self.assertLess(time.monotonic(), deadline, controller.status())
+                time.sleep(0.005)
+
+        with patch("webcam_mods.capture.create_camera", side_effect=cameras):
+            controller.start(Profile(), "preview")
+            wait_for("running")
+            self.assertTrue(cameras[0].open)
+            effect = controller.effect
+            assert effect is not None
+            with patch(
+                "webcam_mods.entry.BackgroundEffect",
+                side_effect=RuntimeError("no model"),
+            ):
+                controller.update(Profile(effect="blur"))
+                wait_for("error")
+            self.assertFalse(cameras[0].open)
+            self.assertRegex(
+                str(controller.status()["error"]), "room does not show.*no model"
+            )
+            self.assertNotIn("restart_required", controller.status())
+            self.assertIsNone(controller.effect)
+            self.assertIsNone(controller.preview)
+            with self.assertRaisesRegex(RuntimeError, "closed"):
+                effect.update(Profile())
+            self.assertFalse(
+                {"warning", "undone"} & {event["event"] for event in events}
+            )
+            assert controller.thread is not None
+            controller.thread.join(5)
+            controller.start(Profile(), "preview")
+            wait_for("running")
+            self.assertTrue(cameras[1].open)
+            controller.stop()
+        self.assertFalse(cameras[1].open)
+
+
 class ProfileEffectLiveTests(unittest.TestCase):
     frame = np.full((48, 64, 3), 10, np.uint8)
 
@@ -230,7 +280,8 @@ class ProfileEffectLiveTests(unittest.TestCase):
             "webcam_mods.entry.BackgroundEffect", side_effect=RuntimeError("no model")
         ):
             effect = self.effect(Profile(brightness=5), on_warning=warnings.append)
-            effect.update(Profile(effect="blur", brightness=5))
+            # spotlight leaves the room readable, so undoing it exposes nothing
+            effect.update(Profile(effect="spotlight", brightness=5))
             result = effect(self.frame)
         self.assertTrue(np.all(result == 15))
         self.assertEqual(warnings, ["Could not apply settings: no model"])
@@ -316,6 +367,28 @@ class ProfileEffectLiveTests(unittest.TestCase):
                     effect.record("stop")
                 with self.assertRaisesRegex(RuntimeError, "offline"):
                     effect(self.frame)
+
+    def test_background_that_fails_to_load_ends_the_session(self) -> None:
+        for looping in (False, True):
+            with self.subTest(looping=looping):
+                warnings: list[str] = []
+                effect = self.effect(Profile(), on_warning=warnings.append)
+                effect.record("record")
+                effect(self.frame)
+                if looping:
+                    effect.record("replay")
+                effect.update(Profile(effect="blur"))
+                with (
+                    patch(
+                        "webcam_mods.entry.BackgroundEffect",
+                        side_effect=RuntimeError("no model"),
+                    ),
+                    self.assertRaisesRegex(
+                        RuntimeError, "room does not show.*no model"
+                    ),
+                ):
+                    effect(self.frame)
+                self.assertEqual(warnings, [])
 
     def test_spotlight_and_unblurred_rooms_do_not_count_as_hidden(self) -> None:
         # both leave the room readable, so going back to them would show it

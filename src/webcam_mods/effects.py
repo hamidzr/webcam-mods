@@ -306,6 +306,15 @@ def _hides_room(profile: Profile) -> bool:
     return not profile.presenting or profile.presenter_style == "cutout"
 
 
+def _end_if_exposed(failed: Profile, restored: Profile, error: Exception) -> None:
+    """End the session when undoing a failed change would show the room it hides."""
+    if _hides_room(failed) and not _hides_room(restored):
+        raise RuntimeError(
+            "Camera stopped so your room does not show. "
+            f"The change meant to hide it failed: {error}"
+        ) from error
+
+
 # changing these rebuilds the segmentation model; other settings apply in place
 _SEGMENTATION_FIELDS = ("segmentation", "processing", "smoothing")
 
@@ -602,6 +611,7 @@ class ProfileEffect:
         try:
             self._apply(pending, previous)
         except Exception as error:
+            _end_if_exposed(pending, previous, error)
             # the failed update may have closed or changed some components
             self._restore(previous, pending, error)
         else:
@@ -709,9 +719,7 @@ class ProfileEffect:
             previous, self._fallback = self._fallback, None
             if previous is None:
                 raise
-            if _hides_room(self._profile) and not _hides_room(previous):
-                # asked to hide the room, so never go on showing it
-                raise
+            _end_if_exposed(self._profile, previous, error)
             self._restore(previous, self._profile, error)
             result = self._render(frame)
         if result is not None and self._camera_used():
