@@ -270,7 +270,6 @@ class BackgroundFailureSessionTests(unittest.TestCase):
                         self.assertIn("undone", names)
                         self.assertIn("warning", names)
                         self.assertEqual(controller.profile, start)
-                        controls.return_value.update.assert_not_called()
                     controller.stop()
 
     def test_background_chosen_before_the_session_has_loaded_applies(self) -> None:
@@ -297,10 +296,70 @@ class BackgroundFailureSessionTests(unittest.TestCase):
         controller.update(Profile(effect="blur"))
         loading.set()
         self.assertTrue(running.wait(5))
-        # only the newest edit counts
-        effect.update.assert_called_once_with(Profile(effect="blur"))
+        self.assertEqual(
+            [call.args[0].effect for call in effect.update.call_args_list],
+            ["color", "blur"],
+        )
         controls.update.assert_called_once_with(Profile(effect="blur"))
         self.assertEqual(controller.profile, Profile(effect="blur"))
+
+    def test_refused_early_edit_keeps_the_background_chosen_before_it(self) -> None:
+        color = Profile(width=64, height=48, effect="color")
+        for refused in (
+            replace(color, logo_path="/missing/logo.png", camera_focus=40),
+            replace(color, effect="image", image_path="/missing/bg.jpg"),
+        ):
+            with self.subTest(effect=refused.effect):
+                loading, running = threading.Event(), threading.Event()
+                events: list[dict[str, object]] = []
+
+                def emit(event: dict[str, object]) -> None:
+                    events.append(event)
+                    if event["event"] == "status":
+                        if event["data"]["state"] == "running":  # type: ignore[index]
+                            running.set()
+
+                def slow_effect(*args: object, **kwargs: object) -> ProfileEffect:
+                    loading.wait(5)
+                    return ProfileEffect(*args, **kwargs)  # type: ignore[arg-type]
+
+                directory = tempfile.TemporaryDirectory()
+                self.addCleanup(directory.cleanup)
+                controller = Controller(
+                    ProfileStore(Path(directory.name) / "profiles.db"), emit
+                )
+                self.addCleanup(controller.stop)
+                with (
+                    patch(
+                        "webcam_mods.capture.create_camera", return_value=FakeCamera()
+                    ),
+                    patch("webcam_mods.effects.ProfileEffect", slow_effect),
+                    patch("webcam_mods.camera_controls.CameraControls") as controls,
+                    patch("webcam_mods.entry.BackgroundEffect") as background,
+                ):
+                    background.return_value.side_effect = lambda frame: frame
+                    background.return_value.mask = None
+                    controller.start(Profile(width=64, height=48), "preview")
+                    controller.update(color)
+                    controller.update(refused)
+                    loading.set()
+                    self.assertTrue(running.wait(5), events)
+                    assert controller.effect is not None
+                    self.assertEqual(controller.effect.profile, color)
+                    self.assertEqual(controller.profile, color)
+                    controls.return_value.update.assert_called_once_with(refused)
+                    controller.stop()
+                undone = [e["data"] for e in events if e["event"] == "undone"]
+                self.assertEqual(len(undone), 1)
+                self.assertIn("warning", [event["event"] for event in events])
+                if refused.logo_path:
+                    self.assertEqual(
+                        undone[0],
+                        {
+                            "failed": {"logo_path": refused.logo_path},
+                            "restored": {"logo_path": ""},
+                        },
+                    )
 
     def test_unreadable_file_chosen_while_paused_ends_on_resume(self) -> None:
         running, failed = threading.Event(), threading.Event()

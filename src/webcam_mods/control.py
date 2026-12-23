@@ -185,8 +185,8 @@ class Controller:
         self.output_fps: float | None = None
         self.profile: Profile | None = None
         self.effect: ProfileEffect | None = None
-        # newest edit made while the session starts, before its effect exists
-        self.early_update: Profile | None = None
+        # edits made while the session starts, before its effect exists
+        self.early_updates: list[Profile] = []
         self.controls: CameraControls | None = None
         self.sent = RateMeter()
         # last video frame sent to the output, for snapshots; never the loading picture
@@ -199,7 +199,7 @@ class Controller:
     def _clear_preview(self) -> None:
         self.output_fps = None
         self.effect = None
-        self.early_update = None
+        self.early_updates = []
         self.controls = None
         self.delivered = None
         if self.preview is not None:
@@ -271,19 +271,21 @@ class Controller:
                     if self.preview is not preview or self.stop_event.is_set():
                         return
                     self.effect = effect
-                    early, self.early_update = self.early_update, None
-                    if early is None:
-                        return
-                    try:
-                        effect.update(early)
-                    except Exception as error:
-                        # the request was already accepted, so report it as undone
-                        self.profile = profile
-                        undone(early, profile)
-                        warning(f"Could not apply settings: {error}")
-                        return
-                    if self.controls is not None:
-                        self.controls.update(early)
+                    edits, self.early_updates = self.early_updates, []
+                    # in order, so a refused edit leaves the ones before it standing
+                    accepted = profile
+                    for edit in edits:
+                        try:
+                            effect.update(edit)
+                            accepted = edit
+                        except Exception as error:
+                            # its request was already accepted, so report it as undone
+                            undone(edit, accepted)
+                            warning(f"Could not apply settings: {error}")
+                    self.profile = accepted
+                    # undone settings leave out hardware controls, which are kept
+                    if edits and self.controls is not None:
+                        self.controls.update(edits[-1])
 
             def controls_ready(controls: "CameraControls") -> None:
                 with self.lock:
@@ -404,7 +406,7 @@ class Controller:
             if changed:
                 raise ValueError(f"restart required to change {', '.join(changed)}")
             if effect is None:
-                self.early_update = self.profile = profile
+                self.early_updates.append(profile)
                 return self.status()
             effect.update(profile)
             if self.controls is not None:
