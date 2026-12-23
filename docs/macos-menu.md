@@ -114,9 +114,11 @@ which the controls show again;
 camera hardware controls changed with it stay changed. The session ends instead when
 a change meant to hide the room behind a background or presenter cutout fails while
 loading or on its first frame, even while a loop plays, or when the settings a session
-starts with fail. The camera is released and the error names what failed. A background
-file that cannot be read is refused when you choose it, before the picture changes, and
-the camera keeps running.
+starts with fail. The camera is released and the error names what failed. Choosing a
+background picture or video that cannot be read counts as such a failure, unless a
+background that hides the room is already on: then the file is refused with a warning
+and that background stays. While video is paused, the session ends on Resume video
+instead. A file deleted while it is in use keeps showing.
 Camera, capture size/FPS, capture backend, rotation, output destination, output
 size/FPS, processing FPS, repeat mode and loading picture shape the session. Editing them
 while running shows Restart camera, which stops, refreshes camera inventory and
@@ -447,7 +449,9 @@ the helper available.
 
 `session.update` takes a complete configuration. It fails without a starting or
 running session, and when capture/output fields differ from the running session
-(`RESTART_FIELDS` in `profiles.py`). Unreadable background images fail the request.
+(`RESTART_FIELDS` in `profiles.py`). An unreadable background
+file fails the request while the newest settings hide the room; otherwise the request
+is accepted and applying it fails as below. A shared screen ignores the file.
 Accepted updates apply on the processing thread before the next frame; the latest
 update wins. If applying it or the first frame after it fails, the session goes back to
 the picture settings before it and emits

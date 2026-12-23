@@ -8,6 +8,7 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
+import cv2
 import numpy as np
 
 from webcam_mods.control import Controller
@@ -170,6 +171,48 @@ class ControllerLiveUpdateTests(unittest.TestCase):
 
 
 class BackgroundFailureSessionTests(unittest.TestCase):
+    def test_unreadable_background_file_releases_the_camera(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        for name in ("missing.jpg", "broken.jpg", "broken.mp4"):
+            path = Path(directory.name, name)
+            if name.startswith("broken"):
+                path.write_bytes(b"not a picture")
+            with self.subTest(name=name):
+                events: list[dict[str, object]] = []
+                running, failed = threading.Event(), threading.Event()
+
+                def emit(event: dict[str, object]) -> None:
+                    events.append(event)
+                    if event["event"] == "status":
+                        state = event["data"]["state"]  # type: ignore[index]
+                        {"running": running, "error": failed}.get(
+                            state, threading.Event()
+                        ).set()
+
+                controller = Controller(
+                    ProfileStore(Path(directory.name) / "profiles.db"), emit
+                )
+                self.addCleanup(controller.stop)
+                camera = FakeCamera()
+                with patch("webcam_mods.capture.create_camera", return_value=camera):
+                    controller.start(Profile(), "preview")
+                    self.assertTrue(running.wait(5), events)
+                    self.assertTrue(camera.open)
+                    controller.dispatch(
+                        "session.update",
+                        {"config": {"effect": "image", "image_path": str(path)}},
+                    )
+                    self.assertTrue(failed.wait(5), events)
+                self.assertFalse(camera.open)
+                self.assertRegex(
+                    str(controller.status()["error"]),
+                    "Camera stopped so your room does not show.*(could not be read|no readable)",
+                )
+                self.assertFalse(
+                    {"warning", "undone"} & {event["event"] for event in events}
+                )
+
     def test_failed_background_releases_the_camera_and_can_start_again(self) -> None:
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -494,12 +537,129 @@ class ProfileEffectLiveTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "broken"):
                 effect(self.frame)
 
-    def test_unreadable_image_fails_at_update_time(self) -> None:
-        effect = self.effect(Profile())
-        with patch("webcam_mods.effects.cv2.imread", return_value=None):
+    def test_unreadable_background_ends_the_session_when_the_room_shows(self) -> None:
+        bad = Profile(effect="image", image_path="/missing/bg.jpg")
+        for looping in (False, True):
+            for old in (
+                Profile(),
+                Profile(effect="spotlight"),
+                Profile(effect="blur", blur_kernel=1),
+            ):
+                with (
+                    self.subTest(looping=looping, effect=old.effect),
+                    patch("webcam_mods.entry.BackgroundEffect") as background,
+                ):
+                    background.return_value.side_effect = lambda frame: frame
+                    background.return_value.mask = None
+                    warnings: list[str] = []
+                    effect = self.effect(old, on_warning=warnings.append)
+                    effect.record("record")
+                    effect(self.frame)
+                    if looping:
+                        effect.record("replay")
+                    # a bad logo in the same edit must not get the edit refused
+                    effect.update(replace(bad, logo_path="/missing/logo.png"))
+                    with self.assertRaisesRegex(
+                        RuntimeError, "room does not show.*could not be read"
+                    ):
+                        effect(self.frame)
+                    self.assertEqual(warnings, [])
+
+    def test_unreadable_background_keeps_one_that_hides_the_room(self) -> None:
+        bad = Profile(effect="image", image_path="/missing/bg.jpg")
+        warnings: list[str] = []
+        with patch("webcam_mods.entry.BackgroundEffect") as background:
+            background.return_value.side_effect = lambda frame: frame // 2
+            background.return_value.mask = None
+            effect = self.effect(Profile(effect="blur"), on_warning=warnings.append)
+            effect(self.frame)
             with self.assertRaisesRegex(ValueError, "could not be read"):
-                effect.update(Profile(effect="image", image_path="missing.jpg"))
-        np.testing.assert_array_equal(effect(self.frame), self.frame)
+                effect.update(bad)
+            self.assertTrue(np.all(effect(self.frame) == 5))
+            # a waiting edit that shows the room gives way to the background in use
+            effect.update(Profile())
+            effect.update(bad)
+            self.assertTrue(np.all(effect(self.frame) == 5))
+            self.assertEqual(effect.profile, Profile(effect="blur"))
+            self.assertEqual(len(warnings), 1)
+            self.assertIn("could not be read", warnings[0])
+            # a waiting background is kept over a file that cannot be read
+            effect.update(Profile())
+            effect(self.frame)
+            effect.update(Profile(effect="color"))
+            with self.assertRaisesRegex(ValueError, "could not be read"):
+                effect.update(bad)
+            self.assertTrue(np.all(effect(self.frame) == 5))
+            self.assertEqual(effect.profile, Profile(effect="color"))
+
+    def test_unreadable_background_while_the_room_is_coming_back(self) -> None:
+        with patch("webcam_mods.entry.BackgroundEffect") as background:
+            background.return_value.side_effect = lambda frame: frame
+            background.return_value.mask = None
+            effect = self.effect(Profile(effect="blur"))
+            effect(self.frame)
+            # the file is chosen on another thread while the blur is being removed
+            background.return_value.close.side_effect = lambda: effect.update(
+                Profile(effect="image", image_path="/missing/bg.jpg")
+            )
+            effect.update(Profile())
+            effect(self.frame)
+            with self.assertRaisesRegex(RuntimeError, "room does not show"):
+                effect(self.frame)
+
+    def test_background_file_that_becomes_unreadable(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        image, video = Path(directory.name, "bg.png"), Path(directory.name, "bg.avi")
+        cv2.imwrite(str(image), np.full((48, 64, 3), 99, np.uint8))
+        writer = cv2.VideoWriter(
+            str(video), cv2.VideoWriter.fourcc(*"MJPG"), 10, (64, 48)
+        )
+        for _ in range(3):
+            writer.write(np.full((48, 64, 3), 99, np.uint8))
+        writer.release()
+        segmenter = Mock()
+        segmenter.predict.side_effect = lambda frame: np.zeros(
+            frame.shape[:2], np.float32
+        )
+        with patch(
+            "webcam_mods.mods.person_segmentation.MediaPipeSegmenter",
+            return_value=segmenter,
+        ):
+            for path in (image, video):
+                with self.subTest(path=path.name):
+                    chosen = Profile(effect="image", image_path=str(path))
+                    effect = self.effect(chosen)
+                    before = effect(self.frame)
+                    assert before is not None
+                    self.assertGreater(before.min(), 80)
+                    path.unlink()
+                    # the background in use stays, also through later edits
+                    effect.update(replace(chosen, brightness=1))
+                    self.assertGreater(effect(self.frame).min(), 80)
+                    with self.assertRaisesRegex(ValueError, "could not be read"):
+                        effect.update(replace(chosen, image_path="/missing/bg.jpg"))
+                    self.assertGreater(effect(self.frame).min(), 80)
+
+        # gone between choosing it and the next frame
+        effect = self.effect(Profile())
+        effect(self.frame)
+        with patch("webcam_mods.effects._read_background", return_value=None):
+            effect.update(Profile(effect="image", image_path=str(video)))
+        with self.assertRaisesRegex(RuntimeError, "room does not show"):
+            effect(self.frame)
+
+    def test_shared_screens_ignore_the_background_file(self) -> None:
+        screen = Profile(
+            source="screen",
+            screen_region=(0, 0, 64, 48),
+            effect="image",
+            image_path="/missing/bg.jpg",
+        )
+        effect = self.effect(screen)
+        effect(self.frame)
+        effect.update(replace(screen, brightness=5))
+        self.assertTrue(np.all(effect(self.frame) == 15))
 
     def test_latest_update_wins_and_closed_effect_rejects_updates(self) -> None:
         effect = self.effect(Profile())

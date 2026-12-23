@@ -355,6 +355,8 @@ class ProfileEffect:
         self.stats = RateMeter()
         self._lock = threading.Lock()
         self._pending: Profile | None = None
+        # taken from pending, not yet the current profile
+        self._applying: Profile | None = None
         # settings to return to while the newest update has not finished a frame
         self._fallback: Profile | None = None
         self._image: tuple[str, Frame | None] | None = None
@@ -393,11 +395,24 @@ class ProfileEffect:
         return self._profile
 
     def update(self, profile: Profile) -> None:
-        """Queue settings for the next frame; unreadable images fail here."""
+        """Queue settings for the next frame; unreadable files fail here.
+
+        An unreadable background is queued anyway when refusing it would leave the
+        room visible: applying it then fails like any other background.
+        """
         if self._closed:
             raise RuntimeError("profile effect is closed")
-        if profile.effect == "image":
-            self._load_image(profile.image_path)
+        # screens get no background effect, so their file is never read
+        if profile.source == "camera" and profile.effect == "image":
+            try:
+                self._load_image(profile.image_path)
+            except Exception:
+                with self._lock:
+                    newest = self._pending or self._applying or self._profile
+                    if _hides_room(newest):
+                        raise
+                    self._pending = profile
+                return
         if profile.look == "custom":
             self._load_cube(profile.look_path)
         if profile.logo_path:
@@ -605,6 +620,7 @@ class ProfileEffect:
     def _apply_pending(self) -> None:
         with self._lock:
             pending, self._pending = self._pending, None
+            self._applying = pending
         if pending is None:
             return
         previous = self._profile
@@ -618,6 +634,9 @@ class ProfileEffect:
             # updates stack up while a loop plays; only a finished frame proves one
             if self._fallback is None:
                 self._fallback = previous
+        finally:
+            with self._lock:
+                self._applying = None
 
     def _restore(self, profile: Profile, failed: Profile, error: Exception) -> None:
         try:
