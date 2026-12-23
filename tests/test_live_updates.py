@@ -845,6 +845,60 @@ class ProfileEffectLiveTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "room does not show"):
             effect(self.frame)
 
+    def test_unreadable_look_or_logo_does_not_leave_the_room_visible(self) -> None:
+        files = (
+            {"logo_path": "/missing/logo.png"},
+            {"look": "custom", "look_path": "/missing/look.cube"},
+        )
+        bubble = Profile(source="screen", screen_region=(0, 0, 64, 48), presenter=True)
+        for file in files:
+            for old, new in (
+                (Profile(), Profile(effect="blur")),
+                (Profile(effect="spotlight"), Profile(effect="color")),
+                (bubble, replace(bubble, presenter_style="cutout")),
+            ):
+                with (
+                    self.subTest(file=file, effect=new.effect, source=new.source),
+                    patch("webcam_mods.entry.BackgroundEffect") as background,
+                    patch("webcam_mods.mods.person_segmentation.PersonEffects"),
+                ):
+                    background.return_value.side_effect = lambda frame: frame
+                    background.return_value.mask = None
+                    undone = Mock()
+                    effect = self.effect(old, on_undone=undone)
+                    effect(self.frame)
+                    effect.update(replace(new, **file))
+                    with self.assertRaisesRegex(
+                        RuntimeError, "room does not show.*(look|logo)"
+                    ):
+                        effect(self.frame)
+                    undone.assert_not_called()
+
+    def test_refused_file_is_reported_as_undone(self) -> None:
+        color = Profile(effect="color")
+        with patch("webcam_mods.entry.BackgroundEffect") as background:
+            background.return_value.side_effect = lambda frame: frame
+            background.return_value.mask = None
+            for old, file in (
+                (Profile(), {"logo_path": "/missing/logo.png"}),
+                (color, {"logo_path": "/missing/logo.png"}),
+                (color, {"look": "custom", "look_path": "/missing/look.cube"}),
+                (color, {"effect": "image", "image_path": "/missing/bg.jpg"}),
+            ):
+                with self.subTest(effect=old.effect, file=file):
+                    undone = Mock()
+                    effect = self.effect(old, on_undone=undone)
+                    effect(self.frame)
+                    # an accepted edit still waiting is what the refusal goes back to
+                    waiting = replace(old, brightness=5)
+                    effect.update(waiting)
+                    refused = replace(waiting, **file)
+                    with self.assertRaises(ValueError):
+                        effect.update(refused)
+                    undone.assert_called_once_with(refused, waiting)
+                    effect(self.frame)
+                    self.assertEqual(effect.profile, waiting)
+
     def test_shared_screens_ignore_the_background_file(self) -> None:
         screen = Profile(
             source="screen",

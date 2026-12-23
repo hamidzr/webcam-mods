@@ -397,26 +397,31 @@ class ProfileEffect:
     def update(self, profile: Profile) -> None:
         """Queue settings for the next frame; unreadable files fail here.
 
-        An unreadable background is queued anyway when refusing it would leave the
-        room visible: applying it then fails like any other background.
+        Settings meant to hide the room are queued anyway when refusing them would
+        leave it visible: applying them then fails like any other background. Refused
+        settings are reported as undone.
         """
         if self._closed:
             raise RuntimeError("profile effect is closed")
-        # screens get no background effect, so their file is never read
-        if profile.source == "camera" and profile.effect == "image":
-            try:
+        try:
+            # screens get no background effect, so their file is never read
+            if profile.source == "camera" and profile.effect == "image":
                 self._load_image(profile.image_path)
-            except Exception:
-                with self._lock:
-                    newest = self._pending or self._applying or self._profile
-                    if _hides_room(newest):
-                        raise
+            if profile.look == "custom":
+                self._load_cube(profile.look_path)
+            if profile.logo_path:
+                self._load_logo(profile.logo_path)
+        except Exception:
+            with self._lock:
+                newest = self._pending or self._applying or self._profile
+                exposed = _hides_room(profile) and not _hides_room(newest)
+                if exposed:
                     self._pending = profile
+            if exposed:
                 return
-        if profile.look == "custom":
-            self._load_cube(profile.look_path)
-        if profile.logo_path:
-            self._load_logo(profile.logo_path)
+            if self._on_undone is not None:
+                self._on_undone(profile, newest)
+            raise
         with self._lock:
             self._pending = profile
 

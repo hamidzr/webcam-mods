@@ -279,8 +279,7 @@ class Controller:
                             effect.update(edit)
                             accepted = edit
                         except Exception as error:
-                            # its request was already accepted, so report it as undone
-                            undone(edit, accepted)
+                            # its request was already accepted, so warn instead
                             warning(f"Could not apply settings: {error}")
                     self.profile = accepted
                     # undone settings leave out hardware controls, which are kept

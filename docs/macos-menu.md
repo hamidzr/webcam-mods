@@ -115,10 +115,11 @@ camera hardware controls changed with it stay changed. The session ends instead 
 a change meant to hide the room behind a background or presenter cutout fails while
 loading or on its first frame, even while a loop plays, or when the settings a session
 starts with fail. The camera is released and the error names what failed. Choosing a
-background picture or video that cannot be read counts as such a failure, unless a
-background that hides the room is already on: then the file is refused with a warning
-and that background stays. While video is paused, the session ends on Resume video
-instead. A file deleted while it is in use keeps showing.
+background picture or video that cannot be read counts as such a failure, and so does
+turning on a background or cutout together with a look or logo file that cannot be read.
+If the room is already hidden, the change is refused with a warning, the background in
+use stays and the controls show it again. While video is paused, the session ends on
+Resume video instead. A file deleted while it is in use keeps showing.
 Camera, capture size/FPS, capture backend, rotation, output destination, output
 size/FPS, processing FPS, repeat mode and loading picture shape the session. Editing them
 while running shows Restart camera, which stops, refreshes camera inventory and
@@ -236,7 +237,8 @@ the camera leaves camera hardware alone.
 Look is a final color grade: None, Warm, Cool, Mono, Fade, Vivid, Film, or Custom LUT,
 which opens a `.cube` 3D lookup table (sizes 2..65, up to 16 MiB; domain headers
 honored, 1D tables rejected). Strength blends it with the picture, 0..100. Looks
-apply live; an unreadable or invalid file is refused and the current look stays.
+apply live; an unreadable or invalid file is refused, and the current look stays and
+shows in the controls again.
 Overlays draw a name caption and a logo into the video calls see, after the look,
 so color settings never tint them and Mirror video never reverses them. Name and
 Title (one line each, up to 80 characters) form a lower-third panel of white text on
@@ -245,7 +247,8 @@ logo picture, keeping PNG transparency; Size sets its width as 5..60 percent of
 the picture and Opacity blends it. A caption sharing the logo's corner stacks
 toward the middle, clear of it. Text scales with the output height and shrinks,
 then trims with an ellipsis, to fit the width. All overlay settings apply live; an
-unreadable logo is refused and the current overlay stays.
+unreadable logo is refused, and the current overlay stays and shows in the controls
+again.
 Image mode includes an offline thumbnail gallery: Warm study, Quiet office and
 Soft shelves. Entering Image with no previous image selects Warm study; click a
 thumbnail to switch, or Choose your own to open an image file. Saved profiles
@@ -449,9 +452,11 @@ the helper available.
 
 `session.update` takes a complete configuration. It fails without a starting or
 running session, and when capture/output fields differ from the running session
-(`RESTART_FIELDS` in `profiles.py`). An unreadable background
-file fails the request while the newest settings hide the room; otherwise the request
-is accepted and applying it fails as below. A shared screen ignores the file.
+(`RESTART_FIELDS` in `profiles.py`). An unreadable background,
+look or logo file fails the request, after an `undone` event as below without a
+`warning`. When the update would hide the room and the newest settings do not, the
+request is accepted instead and applying it ends the session as below. A shared screen
+ignores the background file.
 Updates sent before the session has loaded wait for it; one refused then is reported as
 undone, as below, and those before it stay. Accepted updates apply on the processing thread before the next frame; the latest
 update wins. If applying it or the first frame after it fails, the session goes back to

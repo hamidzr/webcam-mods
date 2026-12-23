@@ -1442,6 +1442,12 @@ final class SessionModel: ObservableObject {
         try check(model.sessionConfig?.brightness == 70 && model.sessionConfig?.reactions == false && model.sessionConfig?.crop == nil && model.error == "Could not apply settings: hands", "The worker gets the reverted settings and the warning stays")
         model.pushLiveSettings()
         try check(model.error == nil, "Going back to the running settings clears the warning")
+        // a refused file: the worker undoes it, then fails the request
+        model.config.logo_path = "/missing/logo.png"
+        let refusedID = model.nextID
+        model.consume(Data("{\"event\":\"undone\",\"data\":{\"failed\":{\"logo_path\":\"/missing/logo.png\"},\"restored\":{\"logo_path\":\"\"}}}\n".utf8))
+        model.consume(Data("{\"id\":\(refusedID),\"error\":\"logo image could not be read\"}\n".utf8))
+        try check(model.config.logo_path.isEmpty && model.sessionConfig?.logo_path == "" && model.nextID == refusedID && model.error == "logo image could not be read", "A refused file leaves the controls, is not sent again and keeps its warning")
         model.config.width = 640
         model.config.input_device = 3
         model.sessionConfig?.camera_id = "same"
