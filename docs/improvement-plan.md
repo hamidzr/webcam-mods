@@ -6,7 +6,7 @@ adapters and OBS output. Prefer bounded changes supported by concrete defects.
 ## Preview and effect state round (2026-12-23)
 
 Scope: reproducible user-visible bugs in preview and effect state, device and error
-handling. Checked with synthetic frames and fake cameras only: `just check`, 765
+handling. Checked with synthetic frames and fake cameras only: `just check`, 769
 tests, the native self-test, 26 live effect settings and 676 switches between them
 against a fresh session, 196 presenter switches, and a camera that is missing, dies,
 returns nothing or is unplugged during a pause. Three independent reviews of the diff.
@@ -19,12 +19,15 @@ returns nothing or is unplugged during a pause. Three independent reviews of the
 | 4 | Worker warnings vanished on the next running status, and an old error hid a worker crash | ui-ux | `macos/MenuBar/WebcamMods.swift` `consume`, `workerCrashed`; native self-test | done bc5f9c2, 25714d5, 54538b3 |
 | 5 | Recorded time counted a pause: about 0.6 s of video around a 1 s pause showed 1.6 s | ui-ux | `src/webcam_mods/mods/record_replay.py`; `tests/test_record_snapshot.py` | done 86e03f5 |
 | 6 | A refused setting stayed on in the app, so every later edit resent it and was undone too | ui-ux | `src/webcam_mods/control.py` `undone`; `macos/MenuBar/WebcamMods.swift` `undo`; `tests/test_live_updates.py`, native self-test | done 85b3566, cf044d6 |
+| 7 | Going back to spotlight or an unblurred background after a failure counted as hiding the room | privacy | `src/webcam_mods/effects.py` `_hides_room`; `tests/test_live_updates.py` | done 7af1178 |
+| 8 | A background that failed while loading was undone with a warning, which put the plain room back in calls | privacy | `src/webcam_mods/effects.py` `_end_if_exposed`; `tests/test_live_updates.py` | done e572da7 |
+| 9 | Undoing a refused blur at strength 1 also dropped a stronger blur sent while its model loaded | privacy | `src/webcam_mods/effects.py` `_drop_from_pending`; `tests/test_live_updates.py` | done 808d0b5 |
 
 Below the cutline:
 
-1. If a background fails while it is being set up, rather than on its first frame, the
-   update is undone with a warning even when the room was visible before. An existing
-   test expects this. Recommended: end the session there too.
+1. Choosing a background file that cannot be read is refused and the camera keeps
+   running with the room visible. Documented, as nothing changed yet. Ending the
+   session there too is a product decision.
 2. Mask view shows "Waiting for video..." while a loop plays, and Compare labels the
    loop "Original" (read, not reproduced). Recommended: label both as the loop.
 3. Camera view keeps its last picture while paused (read, not reproduced).
