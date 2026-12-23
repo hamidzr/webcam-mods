@@ -24,6 +24,8 @@ returns nothing or is unplugged during a pause. Three independent reviews of the
 | 9 | Undoing a refused blur at strength 1 also dropped a stronger blur sent while its model loaded | privacy | `src/webcam_mods/effects.py` `_drop_from_pending`; `tests/test_live_updates.py` | done 808d0b5 |
 | 10 | Choosing a background file that cannot be read was refused and the camera kept running with the room visible; owner decision: end the session, unless a background that hides the room is already on | privacy | `src/webcam_mods/effects.py` `update`; `tests/test_live_updates.py` | done 8dc2223 |
 | 11 | An edit made in about the first second after Start was refused, so a background chosen then was lost and the room showed | privacy | `src/webcam_mods/control.py` `update`, `effect_ready`; `tests/test_live_updates.py` | done 67279d5, 4d3b3df |
+| 12 | A look or logo file that could not be read also refused the background chosen with it, so the room stayed visible | privacy | `src/webcam_mods/effects.py` `update`; `tests/test_live_updates.py` | done 0d6fcfe |
+| 13 | A refused file stayed selected in the app, so every later edit was refused too | ui-ux | `src/webcam_mods/effects.py` `update`; `tests/test_live_updates.py`, native self-test | done 0d6fcfe |
 
 Below the cutline:
 
