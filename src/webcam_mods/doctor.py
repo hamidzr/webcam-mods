@@ -86,7 +86,8 @@ def obs_fix() -> str:
 def obs_disabled_fix() -> str:
     return (
         "enable OBS Virtual Camera in System Settings > General > "
-        "Login Items & Extensions > Camera Extensions"
+        "Login Items & Extensions > Camera Extensions "
+        "(macOS 13 and 14: Privacy & Security > Security)"
     )
 
 

@@ -93,6 +93,22 @@ class Common:
     mask_smoothing: bool = False
 
 
+def _hint_once(backend: str, fallback: str) -> Callable[[AdapterMetadata], None]:
+    """Print where the picture goes on the first output report only."""
+    hinted = False
+
+    def show(output: AdapterMetadata) -> None:
+        # reported again when the camera changes the delivered FPS
+        nonlocal hinted
+        if not hinted:
+            hinted = True
+            from webcam_mods.doctor import output_hint
+
+            typer.echo(output_hint(backend, output.get("device", fallback)), err=True)
+
+    return show
+
+
 def _run(
     common: Common,
     effect: Callable[[Frame], Frame | None] | None = None,
@@ -147,17 +163,7 @@ def _run(
 
         from webcam_mods.frame_producer import WorkerShutdownTimeout
 
-        from webcam_mods.doctor import SetupError, output_hint
-
-        hinted = False
-
-        def show_hint(output: AdapterMetadata) -> None:
-            # reported again when the camera changes the delivered FPS
-            nonlocal hinted
-            if not hinted:
-                hinted = True
-                device = output.get("device", settings.video_out)
-                typer.echo(output_hint(common.output, device), err=True)
+        from webcam_mods.doctor import SetupError
 
         processing_resources = resources.pop_all()
         try:
@@ -170,7 +176,7 @@ def _run(
                 output_backend=common.output,
                 settings=settings,
                 processing_cleanup=processing_resources.close,
-                on_output_ready=show_hint,
+                on_output_ready=_hint_once(common.output, settings.video_out),
             )
         except WorkerShutdownTimeout:
             # worker retains cleanup ownership until its in-flight call returns
@@ -617,7 +623,13 @@ def profile_run(ctx: typer.Context, name: str) -> None:
         profile = ProfileStore().get(name)
     except ValueError as error:
         raise typer.BadParameter(str(error)) from error
-    run_profile(profile, threading.Event(), lambda: None, lambda source: None)
+    run_profile(
+        profile,
+        threading.Event(),
+        lambda: None,
+        lambda source: None,
+        on_output_ready=_hint_once("virtual-cam", StartupSettings().video_out),
+    )
 
 
 @app.callback()

@@ -252,8 +252,12 @@ class AdditionalImprovementTests(unittest.TestCase):
     def test_missing_keyboard_backend_does_not_stop_video(self) -> None:
         controls = KeyboardControls(RunSession(Config(path=None)))
         # None makes the import raise, as pynput does without an X display
-        with patch.dict(sys.modules, {"pynput.keyboard": None}):
+        with (
+            patch.dict(sys.modules, {"pynput.keyboard": None}),
+            patch("webcam_mods.uses.interactive_controls.logger") as log,
+        ):
             controls.start()
+        self.assertIn("shortcuts are off", log.warning.call_args.args[0])
         self.assertIsNone(controls.listener)
         controls.stop()
 
