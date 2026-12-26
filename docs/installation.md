@@ -1,6 +1,7 @@
 # Install and develop with uv
 
-Requires [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/).
+Requires [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/) 1.27 or
+newer (`uv tool install rust-just`; the Ubuntu 24.04 package is too old).
 uv provisions Python 3.14 when needed. Linux's v4l2 dependency also requires Git.
 No C compiler is needed: `evdev`, a source-only dependency of pynput, is left out
 because only pynput's opt-in `uinput` backend uses it. Linux needs the libGL, libEGL

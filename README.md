@@ -33,36 +33,45 @@ Product page: [Webcam Mods on Latent Byte](https://latentbyte.com/products/webca
    when macOS asks. Escape closes the window.
 
    ```sh
-   webcam_mods bg-blur --output preview
+   webcam_mods bg-blur --output preview --no-controls
    ```
 
 3. Add the virtual camera, once. Install OBS 30 or newer
    (`brew install --cask obs`), open it, click Start Virtual Camera and allow its
-   camera extension when macOS asks (System Settings > General > Login Items &
-   Extensions > Camera Extensions). Then click Stop Virtual Camera and quit OBS.
+   camera extension when macOS asks: System Settings > General > Login Items &
+   Extensions > Camera Extensions, or Privacy & Security > Security on macOS 13
+   and 14. Then click Stop Virtual Camera and quit OBS.
    OBS does not need to run after this.
 
 4. Start the effect and leave the terminal open:
 
    ```sh
-   webcam_mods bg-blur
+   webcam_mods bg-blur --no-controls
    ```
+
+   Without `--no-controls`, macOS may also ask to let the terminal watch the
+   keyboard. Only the crop shortcuts need that.
 
 5. In your call app's video settings, pick **OBS Virtual Camera**. Restart the
    call app if it is not listed.
 
 ### Linux
 
-1. Install [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/), then
-   build from source. uv downloads Python 3.14 if you do not have it. The first
-   line is for Debian and Ubuntu; desktop systems usually have those libraries.
+1. Install [uv](https://docs.astral.sh/uv/), then build from source. uv downloads
+   Python 3.14 if you do not have it. The first line is for Debian and Ubuntu;
+   desktop systems usually have those libraries. Get `just` through uv as shown:
+   the package in Ubuntu 24.04 is too old.
 
    ```sh
    sudo apt install git libgl1 libegl1 libgles2
+   uv tool install rust-just
    git clone https://github.com/hamidzr/webcam-mods
    cd webcam-mods
    just install
    ```
+
+   If `just` or `webcam_mods` is not found, run `uv tool update-shell` and open a
+   new terminal.
 
 2. See it work in a preview window. Escape closes it.
 

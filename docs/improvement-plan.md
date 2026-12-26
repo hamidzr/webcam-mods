@@ -15,6 +15,8 @@ reading code. Not run: a real camera, v4l2loopback, OBS, a call app, x86-64 Linu
 | 2 | A run never said which camera to pick in the call app | conversion | `src/webcam_mods/doctor.py` `output_hint`; `tests/test_doctor.py` | done |
 | 3 | Without an X display every camera command ended in a pynput traceback | ui-ux | `src/webcam_mods/uses/interactive_controls.py`; `tests/test_additional_improvements.py` | done |
 | 4 | README had no clone step, no order and no preview-first check, and sent Homebrew 0.4.0 users to a `doctor` command they do not have | conversion | `README.md` | done |
+| 5 | The justfile needs just 1.27; Ubuntu 24.04 packages 1.21, which stops at `Unknown attribute group` | conversion | `README.md`, `docs/installation.md` | done |
+| 6 | The OBS extension fix named a settings page that macOS 13 and 14 do not have | conversion | `src/webcam_mods/doctor.py` `obs_disabled_fix`, `README.md` | done |
 
 Below the cutline: Homebrew still serves 0.4.0, so none of the first-run errors,
 `doctor` or the camera hint reach Homebrew users until the next release.
