@@ -1,0 +1,8 @@
+Run webcam_mods doctor to check your setup. It looks at the camera, the virtual camera and the models, and tells you how to fix what is missing.
+When video starts, webcam_mods now says which camera to pick in your call app.
+If the camera is blocked or can't be opened, or the virtual camera isn't ready, you get the steps to fix it instead of a crash.
+If a background or look can't load while it is hiding your room, video stops instead of showing the room.
+The menu bar app keeps warnings on screen after video starts or pauses, and puts a setting back when it can't be applied.
+Pausing video no longer adds the pause to a recorded loop.
+Video keeps running when keyboard shortcuts aren't available.
+Starting offline before the models have been downloaded now gives a clear error.
