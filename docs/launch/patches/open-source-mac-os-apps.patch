@@ -1,0 +1,30 @@
+diff --git a/applications.json b/applications.json
+index 886e1ca..30a2b11 100644
+--- a/applications.json
++++ b/applications.json
+@@ -25211,6 +25211,25 @@
+       "short_description" : "Free dictation that doesn't slow your Mac down: it runs on the Neural Engine, keeps your voice off the cloud, and types what you say wherever you're typing. No webview.",
+       "title" : "Wavo"
+     },
++    {
++      "categories" : [
++        "video",
++        "menubar"
++      ],
++      "icon_url" : "https://raw.githubusercontent.com/hamidzr/webcam-mods/master/assets/icon.svg",
++      "languages" : [
++        "python",
++        "swift"
++      ],
++      "official_site" : "https://latentbyte.com/products/webcam-mods",
++      "repo_url" : "https://github.com/hamidzr/webcam-mods",
++      "screenshots" : [
++        "https://raw.githubusercontent.com/hamidzr/webcam-mods/master/docs/screenshots/background-effects.webp",
++        "https://raw.githubusercontent.com/hamidzr/webcam-mods/master/docs/screenshots/app-window.webp"
++      ],
++      "short_description" : "Blurs or replaces your webcam background and keeps your face framed, then sends the picture to call apps through OBS Virtual Camera. Command line tool with an optional menu bar app.",
++      "title" : "Webcam Mods"
++    },
+     {
+       "categories" : [
+         "video"

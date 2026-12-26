@@ -1,0 +1,48 @@
+diff --git a/README-ja.md b/README-ja.md
+index 6add1ee..2d1b552 100644
+--- a/README-ja.md
++++ b/README-ja.md
+@@ -1335,6 +1335,7 @@ Awesome Mac
+ * [VLC](http://www.videolan.org/index.html) - 多くの音声・動画・ストリーミング形式を再生できるオープンソースプレーヤー。 [![][OSS] ![][FREE]](https://github.com/videolan/vlc)
+ * [VOX Player](https://vox.rocks/mac-music-player) - MacとiPhone用の高精細オーディオプレイヤー。音楽がもっと良く聴こえる！ ![][FREE]
+ * [VidCrop](https://apps.apple.com/app/VidCrop/6752624705?platform=mac) - 複数のフォーマットと正確なトリミングをサポートするシンプルなビデオクロップツール。
++* [Webcam Mods](https://latentbyte.com/products/webcam-mods) - 背景のぼかしや置き換え、顔の自動フレーミングを行い、OBS 仮想カメラ経由で通話アプリに映像を送るオープンソースのコマンドラインツール兼メニューバーアプリ。 [![][OSS]](https://github.com/hamidzr/webcam-mods) ![][FREE]
+ * [XLD](http://tmkk.undo.jp/xld/index_e.html) - さまざまな「ロスレス」オーディオファイルをデコード、変換、再生するツール。 [![][OSS] ![][FREE]](https://code.google.com/archive/p/xld/source)
+ * [Recordia](https://sindresorhus.com/recordia) - メニューバーまたはグローバルキーボードショートカットで直接オーディオを録音。 [![][APP]](https://apps.apple.com/app/id1529006487?platform=mac)
+ * [Omniplayer](https://okaapps.com/product/1470926410#) - Mac上で最高のメディアプレイヤー。ほぼすべてのフォーマットに対応。 [![][APP]](https://apps.apple.com/app/id1470926410?platform=mac)
+diff --git a/README-ko.md b/README-ko.md
+index 466c105..5ac7f4f 100644
+--- a/README-ko.md
++++ b/README-ko.md
+@@ -1144,6 +1144,7 @@ Awesome Mac
+ * [Utter](https://github.com/h3x-levi/Utter) - whisper.cpp 및 Metal 기반의 100% 온디바이스 음성 받아쓰기 및 회의 전사 도구. [![][OSS]](https://github.com/h3x-levi/Utter) ![][FREE]
+ * [Vauta](https://vauta.vercel.app/) - 모든 통화를 기기에서 전사하고 화자를 구분하며, Apple Intelligence나 내 로컬 모델 서버로 출처가 달린 회의록을 작성하는 오픈 소스 회의 노트 앱. [![][OSS]](https://github.com/MaquinaTech/Vauta) ![][FREE]
+ * [VoiceStudio](https://saadmsft.github.io/VoiceStudio/) - Swift 및 CoreAudio로 제작된 실시간 방송급 마이크 음성 프로세서로, 자연스러운 저음 깊이, 6밴드 EQ, 디에서 및 컴프레서를 제공하며 Discord, Zoom, Teams, OBS와 호환됩니다. [![][OSS]](https://github.com/saadmsft/VoiceStudio) ![][FREE]
++* [Webcam Mods](https://latentbyte.com/products/webcam-mods) - 배경을 흐리게 하거나 바꾸고 얼굴을 화면 안에 맞춰 OBS 가상 카메라로 통화 앱에 보내는 오픈 소스 명령줄 도구 겸 메뉴 막대 앱. [![][OSS]](https://github.com/hamidzr/webcam-mods) ![][FREE]
+ * [yovoice](https://yovoice.leemysw.com) - 텍스트 음성 변환, 음성 복제, 감정 조절, 노래 생성, MIDI 편곡을 모두 로컬에서 실행하는 음성 제작 도구. [![][OSS]](https://github.com/leemysw/yovoice) ![][FREE]
+ * [Musicer](https://apps.apple.com/cn/app/musicer/6745227444?platform=mac) - 다양한 포맷과 AI 제어를 지원하는 복고풍 로컬 음악 플레이어.
+ 
+diff --git a/README-zh.md b/README-zh.md
+index 63af90d..adfabfe 100644
+--- a/README-zh.md
++++ b/README-zh.md
+@@ -1112,6 +1112,7 @@ Awesome Mac
+ * [YouTube Music](https://github.com/th-ch/youtube-music) - 支持插件扩展的 YouTube Music 桌面播放器。 [![][OSS]](https://github.com/th-ch/youtube-music/) ![][FREE]
+ * [VOX Player](https://vox.rocks/mac-music-player) - 免费全能音乐播放器，撸码之余听听歌是一种享受。![][FREE]
+ * [VidCrop](https://apps.apple.com/app/VidCrop/6752624705?platform=mac) - 简单实用的视频裁剪工具，支持多种格式，精确截取所需片段。
++* [Webcam Mods](https://latentbyte.com/products/webcam-mods) - 开源命令行工具和菜单栏应用，可虚化或替换背景并让人脸保持在画面中，通过 OBS 虚拟摄像头输出到视频通话应用。 [![][OSS]](https://github.com/hamidzr/webcam-mods) ![][FREE]
+ * [XLD](http://tmkk.undo.jp/xld/index_e.html) - 解码/解码/转换/播放各种“无损”音频文件。[![][OSS]](https://sourceforge.net/projects/xld/) ![][FREE]
+ * [YPlayer](https://www.engineerdraft.com/yplayer/) - 一款多功能应用，支持实时字幕、音视频转文字、录音转写和字幕翻译。 [![][OSS]](https://github.com/Hiram-Wong/ZyPlayer) ![][FREE]
+ * [ZyPlayer](https://github.com/Hiram-Wong/ZyPlayer) - 一款采用现代化技术栈开发的高颜值媒体播放器，它基于 electron-vite 框架，集成了 TDesign UI 组件库与 Vue3 全家桶，以清新的薄荷绿为主题，旨在为用户提供流畅的跨平台娱乐体验。[![][OSS]](https://github.com/Hiram-Wong/ZyPlayer) ![][FREE]
+diff --git a/README.md b/README.md
+index 9dd4c5d..4a4345f 100644
+--- a/README.md
++++ b/README.md
+@@ -1343,6 +1343,7 @@ If you have any suggestions, ideas, or discover excellent software, feel free to
+ * [VLC](https://www.videolan.org/index.html) - Open-source multimedia player for most audio, video, and streaming formats. [![][OSS] ![][FREE]](https://github.com/videolan/vlc)
+ * [VOX Player](https://vox.rocks/mac-music-player) - High-definition audio player for Mac and iPhone. Music just sounds better! ![][FREE]
+ * [VidCrop](https://apps.apple.com/app/VidCrop/6752624705?platform=mac) - A simple video cropping tool that supports multiple formats and precise trimming.
++* [Webcam Mods](https://latentbyte.com/products/webcam-mods) - Open-source command-line tool and menu bar app that blurs or replaces your background and keeps your face framed, sent to call apps through OBS Virtual Camera. [![][OSS]](https://github.com/hamidzr/webcam-mods) ![][FREE]
+ * [XLD](https://tmkk.undo.jp/xld/index_e.html) - Tool to decode, convert and play various 'lossless' audio files. [![][OSS] ![][FREE]](https://code.google.com/archive/p/xld/source)
+ * [Recordia](https://sindresorhus.com/recordia) - Record audio directly from the menu bar or with a global keyboard shortcut. [![][APP]](https://apps.apple.com/app/id1529006487?platform=mac)
+ * [Omniplayer](https://okaapps.com/product/1470926410#) - Best media player on Mac, support almost all format. [![][APP]](https://apps.apple.com/app/id1470926410?platform=mac)
