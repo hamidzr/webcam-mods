@@ -43,7 +43,9 @@ install:
     if [[ -n '{{ extra }}' ]]; then
         package+="[{{ extra }}]"
     fi
-    install_args=(--python 3.14 --force --reinstall)
+    # wheel metadata does not carry uv's project-only overrides either
+    echo "evdev; sys_platform == 'never'" > "$stage/overrides.txt"
+    install_args=(--python 3.14 --force --reinstall --overrides "$stage/overrides.txt")
     # wheel metadata does not carry uv's project-only source override
     if [[ $(uname -s) == Darwin && $(uname -m) == arm64 ]]; then
         install_args+=(--with "$PWD/vendor/mediapipe/mediapipe-1.0.1+git32d0e5b.metal-py3-none-macosx_11_0_arm64.whl")
