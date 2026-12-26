@@ -41,7 +41,7 @@ Both places ban AI-written posts. An AI agent wrote this file, so **do not paste
 - Python 3.14, with an optional SwiftUI menu bar app. GPL-2.0. Free, with an optional tip.
 - Install on a Mac: `brew install latentbyte/tap/webcam-mods`
 
-## Say the limits before someone else does
+## Limits to state
 
 - Needs OBS installed on a Mac. Apple silicon only, macOS 13 or newer.
 - Slow Homebrew install on macOS 13 and 14.

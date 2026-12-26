@@ -97,8 +97,8 @@ The pictures are real program output made from a public-domain NASA portrait, no
 | Place | Rule or reason | Read |
 | --- | --- | --- |
 | r/opensource | Rules reported in late October bar projects made with AI help and ask for about three contributors | [News report](https://winbuzzer.com/2026/10/27/reddits-open-source-forum-bans-ai-assisted-projects-xcxwbn/), not the rules page |
-| r/macapps | One app per developer every 30 days, and that slot is in use. It also wants a trust signal such as 100 GitHub stars; this has 73. Apps below that bar can go in its monthly App Pile; check first whether that counts toward the 30 days | [Copy, 2026-11-19](https://agentagency.si/subreddits/r/macapps) |
-| Product Hunt | No free date in January, and a terminal command plus an OBS setup is a weak fit there | Judgement |
+| r/macapps | One app per developer every 30 days. It also wants a trust signal such as 100 GitHub stars; this has 73. Apps below that bar can go in its monthly App Pile; check first whether that counts toward the 30 days | [Copy, 2026-11-19](https://agentagency.si/subreddits/r/macapps) |
+| Product Hunt | A terminal command plus an OBS setup is a weak fit there | Judgement |
 | Lobsters | Invite only, and new users "are not allowed to submit self-promo" | [Live](https://lobste.rs/about), 2026-12-26 |
 | awesome-cli-apps-in-a-csv | Takes new tools, but merged nothing in the last 30 days and has 587 open requests | GitHub, 2026-12-26 |
 | OBS forum and r/obs | This is not an OBS plugin, and I could not read either rules page | Not read |

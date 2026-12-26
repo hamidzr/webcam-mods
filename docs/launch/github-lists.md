@@ -2,7 +2,7 @@
 
 **When:** Mon Dec 28, any time, after the camera check. **Your time:** 3 minutes each.
 
-Both patches were made against the live files on 2026-12-26 and apply cleanly there. If `git apply` fails later, the list has changed around that spot: ask an agent for a fresh patch. Each block stops at the first step that fails, so nothing half-done is sent.
+Both patches were made against the live files on 2026-12-26 and apply cleanly there. If `git apply` fails later, the list has changed around that spot: ask an agent for a fresh patch. Each block stops at the first step that fails. If only the last step fails, rerun just that `gh pr create` command from the same folder.
 
 You can also reply "open both pull requests" and an agent will run these commands for you.
 
