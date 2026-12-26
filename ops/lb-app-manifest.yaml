@@ -52,9 +52,28 @@ spec:
 
       The first command installs the `webcam_mods` command line tool; the second adds the optional menu bar app. Intel Macs are not supported.
 
-      Then install OBS 30 or newer (`brew install --cask obs`), open it, click Start Virtual Camera once to enable its camera extension, and quit OBS. Webcam Mods sends video to OBS Virtual Camera; pick that camera in your call app. To try it without OBS, run `webcam_mods bg-blur --output preview`.
+      See it work first, before setting up a virtual camera. This opens a preview window with your background blurred. Allow camera access when macOS asks, and press Escape to close it:
 
-      On Linux, or to build from source, install [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/), clone the repository and run `just install`, then `webcam_mods --help`. Linux needs a v4l2loopback device, which you load yourself, for example `sudo modprobe v4l2loopback devices=1 exclusive_caps=1 video_nr=10 card_label="v4l2-cam"`.
+      ```sh
+      webcam_mods bg-blur --output preview --no-controls
+      ```
+
+      To use it in calls, install OBS 30 or newer (`brew install --cask obs`), open it, click Start Virtual Camera and allow its camera extension when macOS asks. Then click Stop Virtual Camera and quit OBS; you only do this once. Run `webcam_mods bg-blur --no-controls`, leave the terminal open, and pick OBS Virtual Camera in your call app.
+
+      On Linux, install [uv](https://docs.astral.sh/uv/), then run (the first line is for Debian and Ubuntu):
+
+      ```sh
+      sudo apt install git libgl1 libegl1 libgles2
+      uv tool install rust-just
+      git clone https://github.com/hamidzr/webcam-mods
+      cd webcam-mods
+      just install
+      webcam_mods bg-blur --output preview
+      ```
+
+      No compiler is needed. For calls, Linux needs a v4l2loopback device, which you load yourself, for example `sudo modprobe v4l2loopback devices=1 exclusive_caps=1 video_nr=10 card_label="v4l2-cam"`. Then run `webcam_mods bg-blur` and pick v4l2-cam in your call app.
+
+      To build from source on a Mac, install uv and just the same way, clone the repository and run `just install`.
 
       ## Privacy
 
