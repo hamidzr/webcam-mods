@@ -16,7 +16,7 @@ class WebcamMods < Formula
 
   depends_on "uv" => :build
   depends_on arch: :arm64
-  depends_on :macos
+  depends_on macos: :ventura
   depends_on "python@3.14"
 
   def install

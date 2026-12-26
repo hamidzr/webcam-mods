@@ -2,6 +2,7 @@
 
 import hashlib
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import tomllib
@@ -102,6 +103,38 @@ class HomebrewCaskTest(unittest.TestCase):
             "  end\n",
             cask,
         )
+
+
+class HomebrewMacosMinimumTest(unittest.TestCase):
+    """Formula and cask promise macOS 13, so the lock must install there without a compiler."""
+
+    def test_formula_and_cask_state_the_same_minimum(self) -> None:
+        for script in ("homebrew-formula.sh", "homebrew-cask.sh"):
+            text = (ROOT / "scripts" / script).read_text()
+            self.assertIn("\n  depends_on macos: :ventura\n", text, script)
+
+    def test_locked_mac_wheels_install_on_macos_13(self) -> None:
+        with (ROOT / "uv.lock").open("rb") as handle:
+            packages = tomllib.load(handle)["package"]
+        # cp314, stable abi or pure python wheels that run on Apple silicon
+        tag = re.compile(
+            r"-(?:cp314-cp314|cp3\d+-abi3|py3-none|py2\.py3-none)"
+            r"-macosx_(\d+)_\d+_(?:arm64|universal2)\.whl$"
+        )
+        checked = []
+        for package in packages:
+            files = [
+                wheel.get("url") or wheel.get("filename", "")
+                for wheel in package.get("wheels", [])
+            ]
+            if any(name.endswith("-any.whl") for name in files):
+                continue
+            minimums = [int(m[1]) for name in files if (m := tag.search(name))]
+            if minimums:
+                checked.append(package["name"])
+                self.assertLessEqual(min(minimums), 13, package["name"])
+        for name in ("numpy", "opencv-contrib-python", "mediapipe"):
+            self.assertIn(name, checked)
 
 
 if __name__ == "__main__":
