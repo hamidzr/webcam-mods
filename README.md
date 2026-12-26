@@ -13,42 +13,86 @@ Product page: [Webcam Mods on Latent Byte](https://latentbyte.com/products/webca
 
 ## Install
 
-macOS on Apple silicon, with [Homebrew](https://brew.sh):
+| System | Install | Camera your call app sees |
+| --- | --- | --- |
+| Mac with Apple silicon, macOS 13 or newer | Homebrew | OBS Virtual Camera |
+| Linux, x86-64 or arm64 | from source | v4l2loopback device |
+| Intel Mac | not supported | |
+| Windows | not verified | |
 
-```sh
-brew install latentbyte/tap/webcam-mods
-brew install --cask latentbyte/tap/webcam-mods-app  # optional menu bar app
-```
+### macOS
 
-From source, with [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/),
-run from this checkout:
+1. Install with [Homebrew](https://brew.sh):
 
-```sh
-just install
-webcam_mods --help
-```
+   ```sh
+   brew install latentbyte/tap/webcam-mods
+   brew install --cask latentbyte/tap/webcam-mods-app  # optional menu bar app
+   ```
 
-Installation builds a wheel snapshot and includes platform extras. The command
-works outside the checkout; rerun `just install` after source changes. See
+2. See it work in a preview window, before setting up OBS. Allow camera access
+   when macOS asks. Escape closes the window.
+
+   ```sh
+   webcam_mods bg-blur --output preview
+   ```
+
+3. Add the virtual camera, once. Install OBS 30 or newer
+   (`brew install --cask obs`), open it, click Start Virtual Camera and allow its
+   camera extension when macOS asks (System Settings > General > Login Items &
+   Extensions > Camera Extensions). Then click Stop Virtual Camera and quit OBS.
+   OBS does not need to run after this.
+
+4. Start the effect and leave the terminal open:
+
+   ```sh
+   webcam_mods bg-blur
+   ```
+
+5. In your call app's video settings, pick **OBS Virtual Camera**. Restart the
+   call app if it is not listed.
+
+### Linux
+
+1. Install [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/), then
+   build from source. uv downloads Python 3.14 if you do not have it. The first
+   line is for Debian and Ubuntu; desktop systems usually have those libraries.
+
+   ```sh
+   sudo apt install git libgl1 libegl1 libgles2
+   git clone https://github.com/hamidzr/webcam-mods
+   cd webcam-mods
+   just install
+   ```
+
+2. See it work in a preview window. Escape closes it.
+
+   ```sh
+   webcam_mods bg-blur --output preview
+   ```
+
+3. Add the virtual camera. On Debian and Ubuntu the module is in
+   `v4l2loopback-dkms`. Load it again after each reboot:
+
+   ```sh
+   sudo modprobe v4l2loopback devices=1 exclusive_caps=1 video_nr=10 card_label="v4l2-cam"
+   ```
+
+4. Run `webcam_mods bg-blur`, leave the terminal open, and pick **v4l2-cam** in
+   your call app.
+
+The app does not unload modules or stop other programs that use the device.
+
+### If something does not work
+
+Commands that cannot open the camera or the virtual camera print the fix and exit
+non-zero. `webcam_mods doctor` checks the whole setup: camera access, OBS Virtual
+Camera or v4l2loopback, platform bindings and the model cache, with one fix line
+per failure. Both need version 0.4.1 or newer. If `webcam_mods doctor` answers
+"No such command", you have 0.4.0: check the steps above by hand.
+
+`just install` also works on a Mac with Apple silicon and macOS 15 or newer. It installs a snapshot that
+runs outside the checkout; rerun it after source changes. See
 [installation details](docs/installation.md) for PATH and development setup.
-
-On macOS, install OBS 30 or newer, open it once, and start its Virtual Camera to
-install/enable the camera extension. If necessary enable it under System Settings
-> General > Login Items & Extensions > Camera Extensions. Stop Virtual Camera and
-close OBS. Webcam Mods then sends directly to OBS Virtual Camera. Select that
-camera in the receiving app. No custom camera extension or paid Apple membership
-is required. Preview output requires no OBS installation.
-
-Linux requires v4l2loopback. Configure the module outside the application, for
-example `sudo modprobe v4l2loopback devices=1 exclusive_caps=1 video_nr=10
-card_label="v4l2-cam"`. Existing device use may prevent module changes; the app
-does not unload modules or terminate other video processes.
-
-Check the setup with `webcam_mods doctor`. It checks camera access, OBS Virtual
-Camera (macOS) or the v4l2loopback module and device (Linux), platform bindings
-and the model cache, and prints one fix line per failure. Commands that cannot
-open the virtual camera print the same fix and exit non-zero; fixes match the
-install method (Homebrew, uv tool or checkout).
 
 ## Use
 

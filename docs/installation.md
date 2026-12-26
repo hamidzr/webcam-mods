@@ -2,7 +2,15 @@
 
 Requires [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/).
 uv provisions Python 3.14 when needed. Linux's v4l2 dependency also requires Git.
-Run these commands from the repository checkout.
+No C compiler is needed: `evdev`, a source-only dependency of pynput, is left out
+because only pynput's opt-in `uinput` backend uses it. Linux needs the libGL, libEGL
+and libGLES libraries, which desktop systems usually have (`libgl1 libegl1 libgles2`
+on Debian and Ubuntu). Run these commands from the repository checkout:
+
+```sh
+git clone https://github.com/hamidzr/webcam-mods
+cd webcam-mods
+```
 
 ## Install the CLI
 
@@ -30,6 +38,8 @@ Linux. See [virtual camera setup](../README.md#install). Preview output needs
 no virtual camera. Camera and screen capture require OS permissions as usual.
 Models download on first use into `~/.cache/webcam-mods/models` (or `$XDG_CACHE_HOME`).
 `webcam_mods doctor` checks these pieces and prints the fix for each failure.
+Runs print which camera to pick in the call app once output opens. Without an X
+display, keyboard shortcuts turn off with a warning and video keeps running.
 
 ## Develop from the checkout
 

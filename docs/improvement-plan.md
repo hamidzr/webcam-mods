@@ -1,7 +1,23 @@
 # Improvement plan
 
-Updated 2026-12-23. Preserve Python processing, existing CLI commands, macOS/Linux
+Updated 2026-12-26. Preserve Python processing, existing CLI commands, macOS/Linux
 adapters and OBS output. Prefer bounded changes supported by concrete defects.
+
+## New visitor install round (2026-12-26)
+
+Scope: published install steps followed as a new person. Linux in a clean arm64 Debian
+container with a synthetic camera; macOS by replaying the 0.4.0 formula steps and
+reading code. Not run: a real camera, v4l2loopback, OBS, a call app, x86-64 Linux.
+
+| # | Finding | Lens | Evidence | Status |
+| --- | --- | --- | --- | --- |
+| 1 | `just install` failed on Linux without a C compiler and kernel headers: `evdev` has no wheels | conversion | `pyproject.toml`, `justfile`; `tests/test_linux_install.py` | done |
+| 2 | A run never said which camera to pick in the call app | conversion | `src/webcam_mods/doctor.py` `output_hint`; `tests/test_doctor.py` | done |
+| 3 | Without an X display every camera command ended in a pynput traceback | ui-ux | `src/webcam_mods/uses/interactive_controls.py`; `tests/test_additional_improvements.py` | done |
+| 4 | README had no clone step, no order and no preview-first check, and sent Homebrew 0.4.0 users to a `doctor` command they do not have | conversion | `README.md` | done |
+
+Below the cutline: Homebrew still serves 0.4.0, so none of the first-run errors,
+`doctor` or the camera hint reach Homebrew users until the next release.
 
 ## Preview and effect state round (2026-12-23)
 
