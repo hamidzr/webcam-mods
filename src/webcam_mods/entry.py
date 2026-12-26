@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Literal, cast
 from webcam_mods.utils.video import Frame
-from webcam_mods.input.input import FrameInput
+from webcam_mods.input.input import AdapterMetadata, FrameInput
 from webcam_mods.input.screen import (
     Screen,
     ScreenBorder,
@@ -147,7 +147,17 @@ def _run(
 
         from webcam_mods.frame_producer import WorkerShutdownTimeout
 
-        from webcam_mods.doctor import SetupError
+        from webcam_mods.doctor import SetupError, output_hint
+
+        hinted = False
+
+        def show_hint(output: AdapterMetadata) -> None:
+            # reported again when the camera changes the delivered FPS
+            nonlocal hinted
+            if not hinted:
+                hinted = True
+                device = output.get("device", settings.video_out)
+                typer.echo(output_hint(common.output, device), err=True)
 
         processing_resources = resources.pop_all()
         try:
@@ -160,6 +170,7 @@ def _run(
                 output_backend=common.output,
                 settings=settings,
                 processing_cleanup=processing_resources.close,
+                on_output_ready=show_hint,
             )
         except WorkerShutdownTimeout:
             # worker retains cleanup ownership until its in-flight call returns

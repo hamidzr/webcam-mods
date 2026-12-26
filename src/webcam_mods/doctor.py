@@ -318,6 +318,29 @@ def format_checks(checks: list[Check]) -> list[str]:
     return lines
 
 
+def loopback_label(device: str) -> str:
+    """Name receiving apps list for a loopback device, else its path."""
+    try:
+        label = Path("/sys/class/video4linux", Path(device).name, "name").read_text()
+    except OSError:
+        return device
+    return label.strip() or device
+
+
+def output_hint(backend: str, device: str) -> str:
+    """Say where the picture goes and what to do next once output is open."""
+    if backend != "virtual-cam":
+        return (
+            "Preview window open; color bars or static show until your picture "
+            "is ready. Press Escape in the window to stop."
+        )
+    return (
+        f'Sending to "{loopback_label(device)}". Pick that camera in your call app; '
+        "restart the app if it is not listed. Color bars or static show until your "
+        "picture is ready. Press Ctrl+C here to stop."
+    )
+
+
 def setup_error(check: Check) -> SetupError:
     return SetupError(message(check))
 

@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import tempfile
 import types
+from typing import Any
 import unittest
 from unittest.mock import MagicMock, Mock, patch
 
@@ -224,7 +225,38 @@ class CameraErrorsTest(unittest.TestCase):
         self.assertIsInstance(error, SetupError)
 
 
+class OutputHintTest(unittest.TestCase):
+    def test_virtual_camera_hint_names_the_camera_to_pick(self) -> None:
+        hint = doctor.output_hint("virtual-cam", "OBS Virtual Camera")
+        self.assertIn('"OBS Virtual Camera"', hint)
+        self.assertIn("Pick that camera in your call app", hint)
+
+    def test_loopback_hint_uses_the_label_apps_list(self) -> None:
+        with patch.object(doctor.Path, "read_text", return_value="v4l2-cam\n"):
+            self.assertEqual(doctor.loopback_label("/dev/video10"), "v4l2-cam")
+        with patch.object(doctor.Path, "read_text", side_effect=FileNotFoundError):
+            self.assertEqual(doctor.loopback_label("/dev/video10"), "/dev/video10")
+
+    def test_preview_hint_does_not_mention_call_apps(self) -> None:
+        self.assertNotIn("call app", doctor.output_hint("preview", "/dev/video10"))
+
+
 class DoctorCliTest(HeadlessCliTestCase):
+    def test_run_says_once_which_camera_to_pick(self) -> None:
+        def opened(*args: object, **kwargs: Any) -> None:
+            for fps in (30, 24):
+                kwargs["on_output_ready"](
+                    {"width": 32, "height": 24, "fps": fps, "device": "Test output"}
+                )
+
+        with (
+            patch.object(entry, "live_loop", side_effect=opened),
+            patch("webcam_mods.session.Config", return_value=Config(path=None)),
+        ):
+            result = CliRunner().invoke(entry.app, ["--no-controls", "test-loop"])
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(result.output.count('Sending to "Test output"'), 1)
+
     def test_doctor_exits_nonzero_on_failure(self) -> None:
         checks = [
             Check("camera", "ok", "Test camera"),
