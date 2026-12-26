@@ -249,6 +249,14 @@ class AdditionalImprovementTests(unittest.TestCase):
         failed.stop.assert_called_once()
         failed.join.assert_not_called()
 
+    def test_missing_keyboard_backend_does_not_stop_video(self) -> None:
+        controls = KeyboardControls(RunSession(Config(path=None)))
+        # None makes the import raise, as pynput does without an X display
+        with patch.dict(sys.modules, {"pynput.keyboard": None}):
+            controls.start()
+        self.assertIsNone(controls.listener)
+        controls.stop()
+
     def test_demo_setup_failure_still_releases_capture(self) -> None:
         source = Mock(spec=FrameInput)
         source.setup.side_effect = OSError("setup failed")

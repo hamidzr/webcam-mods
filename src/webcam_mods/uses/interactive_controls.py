@@ -2,6 +2,8 @@
 
 from typing import Any
 
+from loguru import logger
+
 from webcam_mods.settings import StartupSettings, hotkey_groups, load_settings
 from webcam_mods.session import Command, RunSession
 from webcam_mods.utils.cli_input import StdinControls
@@ -24,7 +26,13 @@ class KeyboardControls:
             return
         if not self.groups:
             return
-        from pynput.keyboard import Key, Listener
+        try:
+            from pynput.keyboard import Key, Listener
+        except ImportError as error:
+            # pynput raises this without an X display; video does not need it
+            reason = (str(error).splitlines() or [type(error).__name__])[0]
+            logger.warning("Keyboard shortcuts are off: {}", reason)
+            return
 
         self.key_type = Key
         self.listener = Listener(on_press=self.on_press, on_release=self.on_release)
