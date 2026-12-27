@@ -3,6 +3,19 @@
 Updated 2026-12-26. Preserve Python processing, existing CLI commands, macOS/Linux
 adapters and OBS output. Prefer bounded changes supported by concrete defects.
 
+## First effect and frame cost round (2026-12-27)
+
+Scope: install to first working effect, permission and camera errors, CPU cost of the
+CLI frame path. Synthetic frames and fake cameras only; no camera, virtual camera or
+window was opened.
+
+| # | Finding | Lens | Impact / effort / risk | Evidence | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | A model that cannot download (offline first run) logs the same error at frame rate and sends an error picture until Ctrl+C | ui-ux | high / S / low | `src/webcam_mods/loopback.py` `produce` catches `SetupError` | open |
+| 2 | macOS first run gives 10 s to answer the camera permission prompt, then quits | conversion | high / S / low | `src/webcam_mods/macos/capture.py` `setup` waits `self.timeout` | open |
+| 3 | A camera that opens badly (busy, no frame, unsupported size) ends in a Python traceback; `AVFoundation startup failed` drops the reason | ui-ux | medium / S / low | `src/webcam_mods/entry.py` `_run` handles only `SetupError` | open |
+| 4 | The background blend is 5.1 of 12.4 ms CPU per 720p `bg-blur` frame; `cv2.blendLinear` does it in about 1.2 ms | speed | medium / S / low | `src/webcam_mods/mods/person_segmentation.py` `apply_alpha_mask`; synthetic 720p frame, Apple silicon | open |
+
 ## New visitor install round (2026-12-26)
 
 Scope: published install steps followed as a new person. Linux in a clean arm64 Debian
