@@ -20,6 +20,11 @@ Result for 4, CPU per frame before and after on synthetic 720p input (Apple M4 M
 blur 12.3 to 7.3 ms, solid color 15.8 to 6.4, image 13.9 to 8.8, spotlight 13.1 to
 7.6. Blended pixels differ from the old output by at most 1 level.
 
+Review (independent, approve with riders), all taken: a model download with a bad
+checksum still refetched on every frame (4d2c1ff); stopping during the permission
+prompt was reported as a failure, a stop just before camera setup was lost, and the
+one-line error dropped cleanup notes and the traceback (d22f708).
+
 Needs a hand test on a real Mac: the first camera permission prompt, answered after
 more than 10 seconds; a camera held by another app; `bg-blur` in a call.
 
