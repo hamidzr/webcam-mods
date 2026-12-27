@@ -11,10 +11,22 @@ window was opened.
 
 | # | Finding | Lens | Impact / effort / risk | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | A model that cannot download (offline first run) logs the same error at frame rate and sends an error picture until Ctrl+C | ui-ux | high / S / low | `src/webcam_mods/loopback.py` `produce` catches `SetupError` | open |
-| 2 | macOS first run gives 10 s to answer the camera permission prompt, then quits | conversion | high / S / low | `src/webcam_mods/macos/capture.py` `setup` waits `self.timeout` | open |
-| 3 | A camera that opens badly (busy, no frame, unsupported size) ends in a Python traceback; `AVFoundation startup failed` drops the reason | ui-ux | medium / S / low | `src/webcam_mods/entry.py` `_run` handles only `SetupError` | open |
-| 4 | The background blend is 5.1 of 12.4 ms CPU per 720p `bg-blur` frame; `cv2.blendLinear` does it in about 1.2 ms | speed | medium / S / low | `src/webcam_mods/mods/person_segmentation.py` `apply_alpha_mask`; synthetic 720p frame, Apple silicon | open |
+| 1 | A model that cannot download (offline first run) logs the same error at frame rate and sends an error picture until Ctrl+C | ui-ux | high / S / low | `src/webcam_mods/loopback.py` `produce` catches `SetupError` | done 268a22d |
+| 2 | macOS first run gives 10 s to answer the camera permission prompt, then quits | conversion | high / S / low | `src/webcam_mods/macos/capture.py` `setup` waits `self.timeout` | done b26e7cd |
+| 3 | A camera that opens badly (busy, no frame, unsupported size) ends in a Python traceback; `AVFoundation startup failed` drops the reason | ui-ux | medium / S / low | `src/webcam_mods/entry.py` `_run` handles only `SetupError` | done 56d72db |
+| 4 | The background blend is 5.1 of 12.4 ms CPU per 720p `bg-blur` frame; `cv2.blendLinear` does it in about 1.2 ms | speed | medium / S / low | `src/webcam_mods/mods/person_segmentation.py` `apply_alpha_mask`; synthetic 720p frame, Apple silicon | done 2658811 |
+
+Result for 4, CPU per frame before and after on synthetic 720p input (Apple M4 Max):
+blur 12.3 to 7.3 ms, solid color 15.8 to 6.4, image 13.9 to 8.8, spotlight 13.1 to
+7.6. Blended pixels differ from the old output by at most 1 level.
+
+Needs a hand test on a real Mac: the first camera permission prompt, answered after
+more than 10 seconds; a camera held by another app; `bg-blur` in a call.
+
+Below the cutline:
+
+1. The README shows `bg-blur` for the first preview, which downloads its model at that
+   moment and needs network. Recommended: leave it; the failure now says so.
 
 ## New visitor install round (2026-12-26)
 
