@@ -2,7 +2,9 @@
 
 import importlib.util
 import sys
+import threading
 from types import SimpleNamespace
+from typing import Any
 import unittest
 from unittest.mock import Mock, patch
 
@@ -364,6 +366,53 @@ class CameraMailboxTest(unittest.TestCase):
         session.setSessionPreset_.assert_not_called()
         self.assertEqual(session.beginConfiguration.call_count, 6)
         self.assertEqual(session.commitConfiguration.call_count, 6)
+
+
+class CameraPermissionTest(unittest.TestCase):
+    """The first-run macOS prompt, with stand-in frameworks."""
+
+    def open_camera(
+        self, camera: AVFoundationCamera, answer_after: float | None
+    ) -> None:
+        av = Mock()
+        av.AVCaptureDevice.authorizationStatusForMediaType_.return_value = (
+            av.AVAuthorizationStatusNotDetermined
+        )
+        av.AVCaptureDevice.devicesWithMediaType_.return_value = []
+
+        def ask(media: object, handler: Any) -> None:
+            if answer_after is not None:
+                timer = threading.Timer(answer_after, handler, (True,))
+                timer.start()
+                self.addCleanup(timer.cancel)
+
+        av.AVCaptureDevice.requestAccessForMediaType_completionHandler_ = ask
+        frameworks = ("CoreMedia", "Quartz", "libdispatch", "objc", "Foundation")
+        modules = {name: Mock() for name in frameworks} | {"AVFoundation": av}
+        with (
+            patch.dict(sys.modules, modules),
+            patch("webcam_mods.macos.capture._delegate_class", Mock()),
+        ):
+            camera.setup()
+
+    def test_answer_may_take_longer_than_the_frame_timeout(self) -> None:
+        camera = AVFoundationCamera(timeout=0.01)
+        # reaching device selection means the grant was accepted
+        with self.assertRaisesRegex(ValueError, "no input cameras"):
+            self.open_camera(camera, answer_after=0.3)
+
+    def test_stop_ends_the_wait(self) -> None:
+        camera = AVFoundationCamera(timeout=0.01)
+        stop = threading.Timer(0.2, camera.request_stop)
+        stop.start()
+        self.addCleanup(stop.cancel)
+        with self.assertRaisesRegex(RuntimeError, "cancelled"):
+            self.open_camera(camera, answer_after=None)
+
+    def test_unanswered_prompt_reports_the_fix(self) -> None:
+        with patch("webcam_mods.macos.capture.PERMISSION_TIMEOUT", 0.2):
+            with self.assertRaisesRegex(PermissionError, "not answered"):
+                self.open_camera(AVFoundationCamera(), answer_after=None)
 
 
 if __name__ == "__main__":

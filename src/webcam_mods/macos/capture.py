@@ -1,11 +1,13 @@
 """Optional AVFoundation capture with a single newest-frame mailbox."""
 
+import time
 from threading import Condition, Event, Thread
 from collections.abc import Sequence
 from typing import Any, Iterator
 from dataclasses import dataclass
 
 import numpy as np
+from loguru import logger
 from numpy.typing import NDArray
 
 from webcam_mods.settings import load_settings
@@ -15,6 +17,8 @@ from webcam_mods.doctor import CameraAccessError, Check, camera_access_fix, mess
 
 _delegate_class: Any = None
 CAPTURE_FPS_TOLERANCE = 0.01
+# a person has to read the macOS prompt; far longer than a frame timeout
+PERMISSION_TIMEOUT = 60.0
 
 
 def is_obs_output_device(device: Any) -> bool:
@@ -286,6 +290,7 @@ class AVFoundationCamera(FrameInput):
                 "AVFoundation capture requires macOS and the webcam-mods macos extra"
             ) from exc
 
+        self._stop = Event()
         status = av.AVCaptureDevice.authorizationStatusForMediaType_(
             av.AVMediaTypeVideo
         )
@@ -300,7 +305,12 @@ class AVFoundationCamera(FrameInput):
             av.AVCaptureDevice.requestAccessForMediaType_completionHandler_(
                 av.AVMediaTypeVideo, permission
             )
-            if not granted.wait(self.timeout):
+            logger.info("waiting for you to allow camera access in the macOS prompt")
+            deadline = time.monotonic() + PERMISSION_TIMEOUT
+            while not granted.wait(0.1) and time.monotonic() < deadline:
+                if self._stop.is_set():
+                    raise RuntimeError("camera startup cancelled")
+            if not granted.is_set():
                 raise CameraAccessError(
                     message(
                         Check(
@@ -356,7 +366,6 @@ class AVFoundationCamera(FrameInput):
 
             _delegate_class = WebcamModsCaptureDelegate
 
-        self._stop = Event()
         self._pending = None
         self._error = None
         self.timestamp = None

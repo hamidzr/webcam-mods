@@ -30,7 +30,8 @@ Product page: [Webcam Mods on Latent Byte](https://latentbyte.com/products/webca
    ```
 
 2. See it work in a preview window, before setting up OBS. Allow camera access
-   when macOS asks. Escape closes the window.
+   when macOS asks; the command waits a minute for your answer. Escape closes
+   the window.
 
    ```sh
    webcam_mods bg-blur --output preview --no-controls
