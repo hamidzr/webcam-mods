@@ -446,7 +446,9 @@ class AVFoundationCamera(FrameInput):
                     self.timeout,
                 )
                 if self._error is not None:
-                    raise RuntimeError("AVFoundation startup failed") from self._error
+                    raise RuntimeError(
+                        f"AVFoundation startup failed: {self._error}"
+                    ) from self._error
                 if not ready or self._pending is None:
                     raise TimeoutError(
                         "camera produced no frame before startup timeout"
@@ -486,7 +488,9 @@ class AVFoundationCamera(FrameInput):
                 self.timeout,
             )
             if self._error is not None:
-                raise RuntimeError("AVFoundation frame capture failed") from self._error
+                raise RuntimeError(
+                    f"AVFoundation frame capture failed: {self._error}"
+                ) from self._error
             if not self._running:
                 return None
             if not ready or self._pending is None:

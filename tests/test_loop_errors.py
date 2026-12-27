@@ -12,7 +12,9 @@ from test_startup_frames import StartupSink, StartupSource
 from webcam_mods import entry, models
 from webcam_mods.doctor import SetupError
 from webcam_mods.loopback import live_loop
+from webcam_mods.profiles import Profile
 from webcam_mods.settings import StartupSettings
+from webcam_mods.utils.config import Config
 from webcam_mods.utils.video import Frame
 
 
@@ -85,6 +87,54 @@ class OfflineFirstRunTest(HeadlessCliTestCase):
         self.assertEqual(result.exit_code, 1, result.output)
         self.assertIn("could not download; fix: connect", result.output)
         self.assertNotIn("Traceback", result.output)
+
+
+class CameraFailureTest(HeadlessCliTestCase):
+    def assert_plain_exit(self, args: list[str], reason: str) -> None:
+        result = CliRunner().invoke(entry.app, args)
+        self.assertEqual(result.exit_code, 1, result.output)
+        self.assertIsInstance(result.exception, SystemExit)
+        self.assertIn(f"Error: {reason}", result.output)
+        self.assertIn("webcam_mods doctor", result.output)
+
+    def test_camera_that_opens_badly_exits_without_a_traceback(self) -> None:
+        failures = (
+            TimeoutError("camera produced no frame before startup timeout"),
+            ValueError("camera cannot deliver 640x480 at 30 fps"),
+            RuntimeError("could not open camera: in use"),
+        )
+        for failure in failures:
+            source = StartupSource()
+            with (
+                self.subTest(failure=failure),
+                patch.object(source, "setup", side_effect=failure),
+                patch.object(entry, "create_camera", return_value=source),
+                patch(
+                    "webcam_mods.loopback.default_frame_output",
+                    return_value=StartupSink(lambda frame: None),
+                ),
+                patch("webcam_mods.session.Config", return_value=Config(path=None)),
+            ):
+                self.assert_plain_exit(["--no-controls", "test-loop"], str(failure))
+
+    def test_unknown_camera_exits_without_a_traceback(self) -> None:
+        with (
+            patch.object(
+                entry, "create_camera", side_effect=ValueError("camera index 3 gone")
+            ),
+            patch("webcam_mods.session.Config", return_value=Config(path=None)),
+        ):
+            self.assert_plain_exit(["--no-controls", "test-loop"], "camera index 3")
+
+    def test_profile_run_exits_without_a_traceback(self) -> None:
+        with (
+            patch("webcam_mods.profiles.ProfileStore.get", return_value=Profile()),
+            patch(
+                "webcam_mods.control.run_profile",
+                side_effect=ValueError("saved camera is no longer available"),
+            ),
+        ):
+            self.assert_plain_exit(["profile-run", "Call"], "saved camera")
 
 
 if __name__ == "__main__":

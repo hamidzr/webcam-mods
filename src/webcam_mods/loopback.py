@@ -185,10 +185,7 @@ def live_loop(
                         raise
                     now = time.monotonic()
                     text = str(error)
-                    if (
-                        text != logged_error
-                        or now - logged_at >= _REPEAT_LOG_SECONDS
-                    ):
+                    if text != logged_error or now - logged_at >= _REPEAT_LOG_SECONDS:
                         logged_error, logged_at = text, now
                         logger.error(f"failed to process frame. {error}")
                     return last_frame if freeze_on_error else error_frame

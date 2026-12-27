@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+import typer
 from typer.testing import CliRunner
 from typer._click.utils import strip_ansi
 
@@ -264,7 +265,7 @@ class CliTests(HeadlessCliTestCase):
             raise RuntimeError("pipeline failed")
 
         with patch.object(entry, "live_loop", side_effect=loop):
-            with self.assertRaisesRegex(RuntimeError, "pipeline failed"):
+            with self.assertRaises(typer.Exit):
                 entry._run(
                     entry.Common(controls=False), source=screen, border=indicator
                 )
@@ -469,7 +470,7 @@ class CliTests(HeadlessCliTestCase):
             ),
             patch.object(entry, "RunSession") as session,
         ):
-            with self.assertRaisesRegex(RuntimeError, "capture failed"):
+            with self.assertRaises(typer.Exit):
                 entry._run(entry.Common(controls=False), effect)
             effect.close.assert_called_once()
             session.return_value.close.assert_called_once()

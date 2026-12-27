@@ -1,11 +1,11 @@
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from enum import Enum
 import importlib.util
 import os
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Literal, cast
+from typing import TYPE_CHECKING, Callable, Iterator, Literal, cast
 from webcam_mods.utils.video import Frame
 from webcam_mods.input.input import AdapterMetadata, FrameInput
 from webcam_mods.input.screen import (
@@ -29,6 +29,7 @@ from webcam_mods.settings import StartupSettings, load_settings
 from webcam_mods.loopback import live_loop
 from webcam_mods.mods.video_mods import brighten as brighten_mod
 from webcam_mods.session import RunSession
+from webcam_mods.frame_producer import WorkerShutdownTimeout
 from webcam_mods.uses.interactive_controls import ControlAdapters
 
 if TYPE_CHECKING:
@@ -137,7 +138,8 @@ def _run(
             else None
         )
         if source is None:
-            source = create_camera(settings, common.capture)
+            with _plain_errors():
+                source = create_camera(settings, common.capture)
 
         if border is not None:
             resources.callback(border.close)
@@ -161,36 +163,42 @@ def _run(
                     )
             return effect(frame) if effect is not None else frame
 
-        from webcam_mods.frame_producer import WorkerShutdownTimeout
-
-        from webcam_mods.doctor import SetupError
-
         processing_resources = resources.pop_all()
         try:
-            live_loop(
-                mod=process,
-                fIn=source,
-                interactive_listener=controls,
-                before_frame=session.apply_commands,
-                freeze_on_error=common.freeze_on_error,
-                output_backend=common.output,
-                settings=settings,
-                processing_cleanup=processing_resources.close,
-                on_output_ready=_hint_once(common.output, settings.video_out),
-            )
+            with _plain_errors():
+                live_loop(
+                    mod=process,
+                    fIn=source,
+                    interactive_listener=controls,
+                    before_frame=session.apply_commands,
+                    freeze_on_error=common.freeze_on_error,
+                    output_backend=common.output,
+                    settings=settings,
+                    processing_cleanup=processing_resources.close,
+                    on_output_ready=_hint_once(common.output, settings.video_out),
+                )
         except WorkerShutdownTimeout:
             # worker retains cleanup ownership until its in-flight call returns
             raise
-        except SetupError as error:
-            processing_resources.close()
-            typer.echo(f"Error: {error}", err=True)
-            typer.echo("Run webcam_mods doctor to check the whole setup.", err=True)
-            raise typer.Exit(1) from None
         except BaseException:
             processing_resources.close()
             raise
         else:
             processing_resources.close()
+
+
+@contextmanager
+def _plain_errors() -> Iterator[None]:
+    """Report device and setup failures as one message instead of a traceback."""
+    try:
+        yield
+    except WorkerShutdownTimeout:
+        raise
+    except (OSError, RuntimeError, ValueError) as error:
+        reason = str(error) or type(error).__name__
+        typer.echo(f"Error: {reason}", err=True)
+        typer.echo("Run webcam_mods doctor to check the whole setup.", err=True)
+        raise typer.Exit(1) from None
 
 
 def _common(ctx: typer.Context) -> Common:
@@ -623,13 +631,14 @@ def profile_run(ctx: typer.Context, name: str) -> None:
         profile = ProfileStore().get(name)
     except ValueError as error:
         raise typer.BadParameter(str(error)) from error
-    run_profile(
-        profile,
-        threading.Event(),
-        lambda: None,
-        lambda source: None,
-        on_output_ready=_hint_once("virtual-cam", StartupSettings().video_out),
-    )
+    with _plain_errors():
+        run_profile(
+            profile,
+            threading.Event(),
+            lambda: None,
+            lambda source: None,
+            on_output_ready=_hint_once("virtual-cam", StartupSettings().video_out),
+        )
 
 
 @app.callback()

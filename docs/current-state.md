@@ -16,6 +16,8 @@ remain supported. Native macOS menu is optional; installed CLI works independent
   v4l2loopback module/device (Linux), platform bindings and model cache, printing one
   fix per failure. Virtual camera open failures print the same fix and exit 1 without a
   traceback; fixes follow the install method (Homebrew, uv tool, checkout).
+  Camera startup and capture failures end with a one-line reason and no traceback.
+  A model that cannot download ends the run with its fix.
 - Per-run crop/padding, ordered bounded controls and 256 MiB default recording cap.
   Keyboard/stdin adapters start explicitly; import/help starts no listeners.
 - Stable face selection/framing with bounded zoom and independent pan/zoom response.
