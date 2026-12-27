@@ -1,6 +1,7 @@
 """Download the MediaPipe task models on first use."""
 
 import hashlib
+from http.client import HTTPException
 import os
 from pathlib import Path
 import tempfile
@@ -65,7 +66,7 @@ def model_path(name: str) -> Path:
     path = cache_dir() / f"{name}{Path(url).suffix}"
     try:
         path = _download(name, url, expected_hash, path)
-    except OSError as error:
+    except (OSError, HTTPException, ValueError) as error:
         reason = getattr(error, "reason", None) or error
         failed = setup_error(
             Check(

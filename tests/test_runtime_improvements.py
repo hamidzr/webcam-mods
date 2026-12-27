@@ -210,11 +210,15 @@ class RuntimeImprovementTests(unittest.TestCase):
                 )
             )
             stack.enter_context(patch.dict("os.environ", {"XDG_CACHE_HOME": directory}))
-            stack.enter_context(
+            download = stack.enter_context(
                 patch.object(models, "urlopen", return_value=BytesIO(b"wrong"))
             )
-            with self.assertRaisesRegex(ValueError, "checksum"):
-                models.model_path("test")
+            stack.enter_context(patch.dict(models._failures, clear=True))
+            # a proxy page fails every frame alike: end the run, don't refetch
+            for _ in range(2):
+                with self.assertRaisesRegex(SetupError, "checksum.*fix: connect"):
+                    models.model_path("test")
+            download.assert_called_once()
             self.assertEqual(path.read_bytes(), b"old corrupted cache")
             self.assertEqual(list(cache.iterdir()), [path])
 
