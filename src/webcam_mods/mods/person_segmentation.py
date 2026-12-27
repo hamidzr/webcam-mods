@@ -298,19 +298,31 @@ def _lift_table(lift: int) -> NDArray[np.uint8]:
 
 
 def sigmoid(x: Mask, a: float = 5.0, b: float = -10.0) -> Mask:
-    return np.asarray(1 / (1 + np.exp(a + b * x)), dtype=np.float32)
+    # OpenCV's exp is about twice as fast as NumPy's on a full frame
+    power = cast(Mask, cv2.exp(cv2.addWeighted(x, b, x, 0, a)))
+    power += 1
+    return cast(Mask, np.reciprocal(power, out=power))
 
 
 def apply_alpha_mask(fg: Frame, bg: Frame | Mask, mask: Mask) -> Frame:
-    # broadcasting keeps masks single-channel and blend intermediates float32
-    alpha = np.asarray(mask, dtype=np.float32)
-    if alpha.ndim == 2:
-        alpha = alpha[:, :, None]
-    background = np.asarray(bg, dtype=np.float32)
-    result = cast(Mask, np.subtract(fg, background, dtype=np.float32))
-    np.multiply(result, alpha, out=result)
-    np.add(result, background, out=result)
-    return np.clip(result, 0, 255, out=result).astype(np.uint8)
+    """Blend fg over bg by a 0..1 mask; bg is an image or one BGR color."""
+    alpha = np.ascontiguousarray(mask, dtype=np.float32)
+    if alpha.ndim == 3:
+        alpha = alpha[:, :, 0]
+    if bg.shape != fg.shape:
+        row = np.empty((1, *fg.shape[1:]), dtype=np.uint8)
+        row[:] = np.rint(bg)
+        bg = np.broadcast_to(row, fg.shape)
+    # blendLinear takes a quarter of the CPU of the same blend in NumPy
+    return cast(
+        Frame,
+        cv2.blendLinear(
+            np.ascontiguousarray(fg),
+            np.ascontiguousarray(bg, dtype=np.uint8),
+            alpha,
+            1 - alpha,
+        ),
+    )
 
 
 # compatibility helpers for existing Python callers; CLI uses owned instances

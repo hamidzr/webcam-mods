@@ -56,9 +56,17 @@ class RuntimeImprovementTests(unittest.TestCase):
                 * mask[:, :, None]
             )
             expected = np.clip(expected, 0, 255).astype(np.uint8)
-            np.testing.assert_array_equal(
-                apply_alpha_mask(foreground, background, mask), expected
-            )
+            actual = apply_alpha_mask(foreground, background, mask)
+            # OpenCV rounds where the NumPy reference truncates
+            self.assertEqual(actual.dtype, np.uint8)
+            self.assertLessEqual(np.abs(actual.astype(int) - expected).max(), 1)
+            for level, source in ((1.0, foreground), (0.0, background)):
+                solid = apply_alpha_mask(
+                    foreground, background, np.full_like(mask, level)
+                )
+                np.testing.assert_array_equal(
+                    solid, np.broadcast_to(source, solid.shape)
+                )
             for actual, before in zip((foreground, background, mask), original):
                 np.testing.assert_array_equal(actual, before)
 
