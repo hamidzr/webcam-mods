@@ -1,0 +1,91 @@
+"""Frame failures either end the run with a fix or are logged without flooding."""
+
+import unittest
+from unittest.mock import patch
+
+from loguru import logger
+from typer.testing import CliRunner
+
+from cli_fixtures import HeadlessCliTestCase
+from test_startup_frames import StartupSink, StartupSource
+
+from webcam_mods import entry, models
+from webcam_mods.doctor import SetupError
+from webcam_mods.loopback import live_loop
+from webcam_mods.settings import StartupSettings
+from webcam_mods.utils.video import Frame
+
+
+def run(mod, *, repeat_frames: bool, frames: int = 20) -> StartupSink:
+    source = StartupSource()
+    source.release.set()
+    sink = StartupSink(lambda frame: None)
+
+    def stop() -> bool:
+        return source.reads >= frames
+
+    live_loop(
+        mod=mod,
+        fIn=source,
+        fOut=sink,
+        interactive_listener=None,
+        pace=False,
+        should_stop=stop,
+        settings=StartupSettings(repeat_frames=repeat_frames),
+    )
+    return sink
+
+
+class LoopErrorTest(unittest.TestCase):
+    def test_setup_error_ends_the_run(self) -> None:
+        for repeat_frames in (False, True):
+            calls = 0
+
+            def missing_model(frame: Frame) -> Frame:
+                nonlocal calls
+                calls += 1
+                raise SetupError("models: could not download; fix: connect")
+
+            with self.subTest(repeat_frames=repeat_frames):
+                with self.assertRaisesRegex(SetupError, "could not download"):
+                    run(missing_model, repeat_frames=repeat_frames)
+                self.assertEqual(calls, 1)
+
+    def test_a_repeating_frame_error_is_logged_once(self) -> None:
+        messages: list[str] = []
+        sink_id = logger.add(messages.append, level="ERROR")
+        self.addCleanup(logger.remove, sink_id)
+
+        def broken(frame: Frame) -> Frame:
+            raise ValueError("same every frame")
+
+        run(broken, repeat_frames=False)
+        self.assertEqual(sum("same every frame" in line for line in messages), 1)
+
+
+class OfflineFirstRunTest(HeadlessCliTestCase):
+    def test_bg_blur_without_its_model_prints_the_fix_and_exits(self) -> None:
+        failed = SetupError("models: could not download; fix: connect")
+        source = StartupSource()
+        source.release.set()
+        with (
+            patch.object(entry, "create_camera", return_value=source),
+            patch.object(models, "cached_path", return_value=None),
+            patch.dict(models._failures, {"selfie_segmenter": (float("inf"), failed)}),
+            patch(
+                "webcam_mods.mods.person_segmentation.select_delegate",
+                return_value="cpu",
+            ),
+            patch(
+                "webcam_mods.loopback.default_frame_output",
+                return_value=StartupSink(lambda frame: None),
+            ),
+        ):
+            result = CliRunner().invoke(entry.app, ["--no-controls", "bg-blur"])
+        self.assertEqual(result.exit_code, 1, result.output)
+        self.assertIn("could not download; fix: connect", result.output)
+        self.assertNotIn("Traceback", result.output)
+
+
+if __name__ == "__main__":
+    unittest.main()

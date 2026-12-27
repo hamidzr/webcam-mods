@@ -1,7 +1,9 @@
 from webcam_mods.config import ERROR_IMAGE
+from webcam_mods.doctor import SetupError
 from webcam_mods.settings import StartupSettings, load_settings
 import cv2
 import platform
+import time
 from loguru import logger
 from webcam_mods.capture import create_camera
 from webcam_mods.input.input import (
@@ -26,6 +28,8 @@ class OutputOptions(TypedDict):
 
 
 _DEFAULT_LISTENER = object()
+# a failure that repeats every frame is logged this often, not at frame rate
+_REPEAT_LOG_SECONDS = 5.0
 
 
 def default_frame_output(
@@ -153,9 +157,10 @@ def live_loop(
             )
             last_frame = signals.frame()
             ready_reported = False
+            logged_error, logged_at = "", 0.0
 
             def produce(frame: Frame) -> Frame:
-                nonlocal last_frame
+                nonlocal last_frame, logged_error, logged_at
                 try:
                     # mirror source pixels so crop, tracking and backgrounds stay upright
                     if settings.mirror:
@@ -172,10 +177,20 @@ def live_loop(
                         else normalized
                     )
                     return last_frame
+                except SetupError:
+                    # a missing install piece fails the same way on every frame
+                    raise
                 except Exception as error:
                     if strict_errors:
                         raise
-                    logger.error(f"failed to process frame. {error}")
+                    now = time.monotonic()
+                    text = str(error)
+                    if (
+                        text != logged_error
+                        or now - logged_at >= _REPEAT_LOG_SECONDS
+                    ):
+                        logged_error, logged_at = text, now
+                        logger.error(f"failed to process frame. {error}")
                     return last_frame if freeze_on_error else error_frame
 
             # bounded direct runs export only live frames, preserving capture semantics
