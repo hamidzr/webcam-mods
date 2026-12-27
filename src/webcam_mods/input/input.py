@@ -76,6 +76,13 @@ class InNOut:
         raise NotImplementedError()
 
 
+class CameraStartupCancelled(RuntimeError):
+    """A requested stop arrived while the camera was still opening."""
+
+    def __init__(self) -> None:
+        super().__init__("camera startup cancelled")
+
+
 class FrameInput(InNOut):
     def request_stop(self) -> None:
         """Request read cancellation without blocking; callable from another thread.

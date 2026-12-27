@@ -4,7 +4,11 @@ import threading
 from typing import Any
 
 from webcam_mods.frame_producer import WorkerShutdownTimeout
-from webcam_mods.input.input import AdapterMetadata, FrameInput
+from webcam_mods.input.input import (
+    AdapterMetadata,
+    CameraStartupCancelled,
+    FrameInput,
+)
 from webcam_mods.utils.video import Frame
 
 _STOP_SECONDS = 10.0
@@ -72,6 +76,8 @@ class CameraFeed:
     def latest(self) -> Frame | None:
         """Newest camera frame, None before the first; a failed camera raises."""
         with self._lock:
+            if isinstance(self._error, CameraStartupCancelled):
+                raise self._error
             if self._error is not None:
                 raise RuntimeError(
                     f"presenter camera failed: {self._error}"

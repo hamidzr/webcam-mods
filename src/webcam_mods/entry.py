@@ -23,6 +23,7 @@ from webcam_mods.macos.vision import Quality
 import cv2
 import numpy as np
 import typer
+from loguru import logger
 
 from webcam_mods.config import DEFAULT_BG_IMAGE
 from webcam_mods.settings import StartupSettings, load_settings
@@ -195,7 +196,10 @@ def _plain_errors() -> Iterator[None]:
     except WorkerShutdownTimeout:
         raise
     except (OSError, RuntimeError, ValueError) as error:
-        reason = str(error) or type(error).__name__
+        logger.opt(exception=error).debug("run failed")
+        reason = "; ".join(
+            [str(error) or type(error).__name__, *getattr(error, "__notes__", ())]
+        )
         typer.echo(f"Error: {reason}", err=True)
         typer.echo("Run webcam_mods doctor to check the whole setup.", err=True)
         raise typer.Exit(1) from None

@@ -4,7 +4,12 @@ from collections.abc import Callable
 from threading import Condition, Event, Thread
 import math
 
-from webcam_mods.input.input import AdapterMetadata, FrameInput, validate_metadata
+from webcam_mods.input.input import (
+    AdapterMetadata,
+    CameraStartupCancelled,
+    FrameInput,
+    validate_metadata,
+)
 from webcam_mods.timing import FramePacer
 from webcam_mods.utils.video import Frame
 
@@ -228,6 +233,9 @@ class FrameProducer:
                             self._condition.notify_all()
                 if pacer is not None:
                     pacer.wait(process_events=self._continue)
+        except CameraStartupCancelled:
+            # someone asked for this stop; it is not a failure
+            pass
         except BaseException as error:
             with self._condition:
                 self._error = error

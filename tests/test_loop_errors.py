@@ -1,5 +1,6 @@
 """Frame failures either end the run with a fix or are logged without flooding."""
 
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -11,6 +12,7 @@ from test_startup_frames import StartupSink, StartupSource
 
 from webcam_mods import entry, models
 from webcam_mods.doctor import SetupError
+from webcam_mods.input.input import AdapterMetadata, CameraStartupCancelled
 from webcam_mods.loopback import live_loop
 from webcam_mods.profiles import Profile
 from webcam_mods.settings import StartupSettings
@@ -52,6 +54,37 @@ class LoopErrorTest(unittest.TestCase):
                 with self.assertRaisesRegex(SetupError, "could not download"):
                     run(missing_model, repeat_frames=repeat_frames)
                 self.assertEqual(calls, 1)
+
+    def test_a_stop_during_camera_startup_is_not_a_failure(self) -> None:
+        source = StartupSource()
+        stopped = threading.Event()
+
+        def setup() -> AdapterMetadata:
+            stopped.wait(5)
+            raise CameraStartupCancelled
+
+        # a window close stops through the producer, the menu app asks the camera first
+        for ask_camera_first in (False, True):
+            stopped.clear()
+
+            def should_stop() -> bool:
+                if ask_camera_first:
+                    stopped.set()
+                return True
+
+            with (
+                self.subTest(ask_camera_first=ask_camera_first),
+                patch.object(source, "setup", side_effect=setup),
+                patch.object(source, "request_stop", side_effect=stopped.set),
+            ):
+                live_loop(
+                    fIn=source,
+                    fOut=StartupSink(lambda frame: None),
+                    interactive_listener=None,
+                    pace=False,
+                    should_stop=should_stop,
+                    settings=StartupSettings(),
+                )
 
     def test_a_repeating_frame_error_is_logged_once(self) -> None:
         messages: list[str] = []

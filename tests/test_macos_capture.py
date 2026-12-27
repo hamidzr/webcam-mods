@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 
+from webcam_mods.input.input import CameraStartupCancelled
 from webcam_mods.macos.capture import (
     AVFoundationCamera,
     select_capture_format,
@@ -406,8 +407,17 @@ class CameraPermissionTest(unittest.TestCase):
         stop = threading.Timer(0.2, camera.request_stop)
         stop.start()
         self.addCleanup(stop.cancel)
-        with self.assertRaisesRegex(RuntimeError, "cancelled"):
+        with self.assertRaises(CameraStartupCancelled):
             self.open_camera(camera, answer_after=None)
+
+    def test_stop_before_setup_is_kept_until_teardown(self) -> None:
+        camera = AVFoundationCamera(timeout=0.01)
+        camera.request_stop()
+        with self.assertRaises(CameraStartupCancelled):
+            self.open_camera(camera, answer_after=None)
+        camera.teardown()
+        with self.assertRaisesRegex(ValueError, "no input cameras"):
+            self.open_camera(camera, answer_after=0.01)
 
     def test_unanswered_prompt_reports_the_fix(self) -> None:
         with patch("webcam_mods.macos.capture.PERMISSION_TIMEOUT", 0.2):

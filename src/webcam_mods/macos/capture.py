@@ -11,7 +11,11 @@ from loguru import logger
 from numpy.typing import NDArray
 
 from webcam_mods.settings import load_settings
-from webcam_mods.input.input import AdapterMetadata, FrameInput
+from webcam_mods.input.input import (
+    AdapterMetadata,
+    CameraStartupCancelled,
+    FrameInput,
+)
 from webcam_mods.macos.availability import camera_unavailable_reason, lid_closed
 from webcam_mods.doctor import CameraAccessError, Check, camera_access_fix, message
 
@@ -278,6 +282,11 @@ class AVFoundationCamera(FrameInput):
             return {"width": self.width, "height": self.height, "fps": self.fps}
         if self._worker is not None and self._worker.is_alive():
             raise RuntimeError("previous camera session is still stopping")
+        if self._worker is not None:
+            self.teardown()
+        # teardown renews the event, so a set one is a stop that beat this setup
+        if self._stop.is_set():
+            raise CameraStartupCancelled
         try:
             import AVFoundation as av
             import CoreMedia as cm
@@ -290,7 +299,6 @@ class AVFoundationCamera(FrameInput):
                 "AVFoundation capture requires macOS and the webcam-mods macos extra"
             ) from exc
 
-        self._stop = Event()
         status = av.AVCaptureDevice.authorizationStatusForMediaType_(
             av.AVMediaTypeVideo
         )
@@ -309,7 +317,7 @@ class AVFoundationCamera(FrameInput):
             deadline = time.monotonic() + PERMISSION_TIMEOUT
             while not granted.wait(0.1) and time.monotonic() < deadline:
                 if self._stop.is_set():
-                    raise RuntimeError("camera startup cancelled")
+                    raise CameraStartupCancelled
             if not granted.is_set():
                 raise CameraAccessError(
                     message(
@@ -442,9 +450,13 @@ class AVFoundationCamera(FrameInput):
             self._worker.start()
             with self._condition:
                 ready = self._condition.wait_for(
-                    lambda: self._pending is not None or self._error is not None,
+                    lambda: self._pending is not None
+                    or self._error is not None
+                    or stop.is_set(),
                     self.timeout,
                 )
+                if stop.is_set():
+                    raise CameraStartupCancelled
                 if self._error is not None:
                     raise RuntimeError(
                         f"AVFoundation startup failed: {self._error}"
@@ -512,8 +524,8 @@ class AVFoundationCamera(FrameInput):
         with self._condition:
             self._running = False
             self._pending = None
+            self._stop.set()
             self._condition.notify_all()
-        self._stop.set()
 
     def teardown(self, *args: Any, **kwargs: Any) -> None:
         self.request_stop()
@@ -528,6 +540,7 @@ class AVFoundationCamera(FrameInput):
             if self._delegate is not None:
                 self._delegate.owner = None
         finally:
+            self._stop = Event()
             device, self._locked_device = self._locked_device, None
             try:
                 if device is not None:

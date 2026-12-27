@@ -1,6 +1,10 @@
 from webcam_mods.settings import StartupSettings, load_settings
 import cv2
-from webcam_mods.input.input import AdapterMetadata, FrameInput
+from webcam_mods.input.input import (
+    AdapterMetadata,
+    CameraStartupCancelled,
+    FrameInput,
+)
 from webcam_mods.utils.video import Frame, validate_frame
 from loguru import logger
 from typing import cast, Any, Iterator, Optional
@@ -110,7 +114,7 @@ class Webcam(FrameInput):
         open_rv = None
         for c in range(5):
             if self._stop.is_set():
-                raise RuntimeError("camera startup cancelled")
+                raise CameraStartupCancelled
             open_rv = open_video_capture(
                 width=self.width,
                 height=self.height,
@@ -126,7 +130,7 @@ class Webcam(FrameInput):
                 f"retrying ({c + 1}) to open video input device #{self.device_index}"
             )
             if self._stop.wait(2):
-                raise RuntimeError("camera startup cancelled")
+                raise CameraStartupCancelled
         if open_rv is None:
             from webcam_mods.doctor import (
                 CameraOpenError,
