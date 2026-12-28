@@ -56,6 +56,8 @@ Product page: [Webcam Mods on Latent Byte](https://latentbyte.com/products/webca
 5. In your call app's video settings, pick **OBS Virtual Camera**. Restart the
    call app if it is not listed.
 
+Also for your Mac: [Combo Switcher](https://latentbyte.com/products/combo-switcher?utm_source=webcam-mods&utm_medium=github&utm_campaign=crosslink), our keyboard-first window switcher and app launcher. It is free for 14 days with no account, then $20 once for up to 3 Macs.
+
 ### Linux
 
 1. Install [uv](https://docs.astral.sh/uv/), then build from source. uv downloads
