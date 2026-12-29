@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 import cv2
 import numpy as np
 
-from webcam_mods.input.input import FrameInput
+from webcam_mods.input.input import CameraStartupCancelled, FrameInput
 from webcam_mods.input.video_dev import Webcam
 from webcam_mods.mods.mp_face import FaceDetector
 from webcam_mods.mods.person_segmentation import MediaPipeSegmenter, PersonEffects
@@ -74,6 +74,19 @@ class AdditionalImprovementTests(unittest.TestCase):
         self.assertEqual(open_capture.call_count, 5)
         self.assertEqual(wait.call_count, 4)
 
+    def test_stop_before_setup_is_kept_until_teardown(self) -> None:
+        camera, handle = self.camera(), capture()
+        camera.request_stop()
+        with patch(
+            "webcam_mods.input.video_dev.cv2.VideoCapture", return_value=handle
+        ) as create:
+            with self.assertRaises(CameraStartupCancelled):
+                camera.setup()
+            create.assert_not_called()
+            camera.teardown()
+            camera.setup()
+        camera.teardown()
+
     def test_camera_retry_wait_is_cancellable_and_can_restart(self) -> None:
         camera = self.camera()
         attempted = Event()
@@ -102,6 +115,7 @@ class AdditionalImprovementTests(unittest.TestCase):
             finally:
                 camera.request_stop()
                 thread.join(3)
+        camera.teardown()
         handle = capture()
         with patch("webcam_mods.input.video_dev.cv2.VideoCapture", return_value=handle):
             camera.setup()

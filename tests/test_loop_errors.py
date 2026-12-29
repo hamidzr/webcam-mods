@@ -97,6 +97,18 @@ class LoopErrorTest(unittest.TestCase):
         run(broken, repeat_frames=False)
         self.assertEqual(sum("same every frame" in line for line in messages), 1)
 
+    def test_a_first_error_without_text_is_logged_just_after_boot(self) -> None:
+        messages: list[str] = []
+        sink_id = logger.add(messages.append, level="ERROR")
+        self.addCleanup(logger.remove, sink_id)
+
+        def broken(frame: Frame) -> Frame:
+            raise ValueError
+
+        with patch("webcam_mods.loopback.time.monotonic", return_value=1.0):
+            run(broken, repeat_frames=False)
+        self.assertEqual(len(messages), 1)
+
 
 class OfflineFirstRunTest(HeadlessCliTestCase):
     def test_bg_blur_without_its_model_prints_the_fix_and_exits(self) -> None:
@@ -124,7 +136,14 @@ class OfflineFirstRunTest(HeadlessCliTestCase):
 
 class CameraFailureTest(HeadlessCliTestCase):
     def assert_plain_exit(self, args: list[str], reason: str) -> None:
-        result = CliRunner().invoke(entry.app, args)
+        # loguru prints DEBUG and up to the real stderr, which CliRunner does not see
+        logged: list[str] = []
+        sink_id = logger.add(logged.append, level="DEBUG")
+        try:
+            result = CliRunner().invoke(entry.app, args)
+        finally:
+            logger.remove(sink_id)
+        self.assertNotIn("Traceback", "".join(logged))
         self.assertEqual(result.exit_code, 1, result.output)
         self.assertIsInstance(result.exception, SystemExit)
         self.assertIn(f"Error: {reason}", result.output)

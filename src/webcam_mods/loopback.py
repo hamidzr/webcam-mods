@@ -157,7 +157,8 @@ def live_loop(
             )
             last_frame = signals.frame()
             ready_reported = False
-            logged_error, logged_at = "", 0.0
+            logged_error: str | None = None
+            logged_at = 0.0
 
             def produce(frame: Frame) -> Frame:
                 nonlocal last_frame, logged_error, logged_at

@@ -196,7 +196,8 @@ def _plain_errors() -> Iterator[None]:
     except WorkerShutdownTimeout:
         raise
     except (OSError, RuntimeError, ValueError) as error:
-        logger.opt(exception=error).debug("run failed")
+        # loguru shows DEBUG by default; LOGURU_LEVEL=TRACE brings the traceback back
+        logger.opt(exception=error).trace("run failed")
         reason = "; ".join(
             [str(error) or type(error).__name__, *getattr(error, "__notes__", ())]
         )

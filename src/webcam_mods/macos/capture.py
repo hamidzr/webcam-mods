@@ -318,6 +318,8 @@ class AVFoundationCamera(FrameInput):
             while not granted.wait(0.1) and time.monotonic() < deadline:
                 if self._stop.is_set():
                     raise CameraStartupCancelled
+            if self._stop.is_set():
+                raise CameraStartupCancelled
             if not granted.is_set():
                 raise CameraAccessError(
                     message(

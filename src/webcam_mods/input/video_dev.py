@@ -109,8 +109,11 @@ class Webcam(FrameInput):
     def setup(self) -> AdapterMetadata:
         if self.is_setup():
             return {"width": self.width, "height": self.height, "fps": self.fps}
-        self.teardown()
-        self._stop.clear()
+        # teardown clears the event, so a set one is a stop that beat this setup
+        if self._stop.is_set():
+            raise CameraStartupCancelled
+        if self.cap is not None:
+            self.teardown()
         open_rv = None
         for c in range(5):
             if self._stop.is_set():
@@ -203,6 +206,7 @@ class Webcam(FrameInput):
         self._stop.set()
 
     def teardown(self, *args: Any) -> None:
+        self._stop.clear()
         self._pending = None
         cap, self.cap = self.cap, None
         if cap is not None:

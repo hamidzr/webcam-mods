@@ -410,6 +410,17 @@ class CameraPermissionTest(unittest.TestCase):
         with self.assertRaises(CameraStartupCancelled):
             self.open_camera(camera, answer_after=None)
 
+    def test_stop_at_the_end_of_the_wait_is_not_an_unanswered_prompt(self) -> None:
+        camera = AVFoundationCamera(timeout=0.01)
+        stop = threading.Timer(0.02, camera.request_stop)
+        stop.start()
+        self.addCleanup(stop.cancel)
+        with (
+            patch("webcam_mods.macos.capture.PERMISSION_TIMEOUT", 0.05),
+            self.assertRaises(CameraStartupCancelled),
+        ):
+            self.open_camera(camera, answer_after=None)
+
     def test_stop_before_setup_is_kept_until_teardown(self) -> None:
         camera = AVFoundationCamera(timeout=0.01)
         camera.request_stop()
