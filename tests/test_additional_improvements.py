@@ -87,6 +87,24 @@ class AdditionalImprovementTests(unittest.TestCase):
             camera.setup()
         camera.teardown()
 
+    def test_stop_during_the_last_open_attempt_is_not_a_failure(self) -> None:
+        camera = self.camera()
+        attempts = 0
+
+        def fail(**kwargs):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 5:
+                camera.request_stop()
+            return None
+
+        with (
+            patch("webcam_mods.input.video_dev.open_video_capture", fail),
+            patch.object(camera._stop, "wait", return_value=False),
+            self.assertRaises(CameraStartupCancelled),
+        ):
+            camera.setup()
+
     def test_camera_retry_wait_is_cancellable_and_can_restart(self) -> None:
         camera = self.camera()
         attempted = Event()

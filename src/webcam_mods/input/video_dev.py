@@ -135,6 +135,8 @@ class Webcam(FrameInput):
             if self._stop.wait(2):
                 raise CameraStartupCancelled
         if open_rv is None:
+            if self._stop.is_set():
+                raise CameraStartupCancelled
             from webcam_mods.doctor import (
                 CameraOpenError,
                 Check,

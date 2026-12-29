@@ -11,7 +11,11 @@ import numpy as np
 
 from webcam_mods.control import run_profile
 from webcam_mods.effects import ProfileEffect
-from webcam_mods.input.input import AdapterMetadata, FrameInput
+from webcam_mods.input.input import (
+    AdapterMetadata,
+    CameraStartupCancelled,
+    FrameInput,
+)
 from webcam_mods.input.presenter import CameraFeed, PresenterInput
 from webcam_mods.input.screen import Screen
 from webcam_mods.mods.presenter import bubble, circle_alpha, cutout, place
@@ -60,6 +64,24 @@ class FakeCamera(FrameInput):
 
     def is_setup(self) -> bool:
         return self.open
+
+
+class StopKeepingCamera(FakeCamera):
+    """Refuses to open while a stop is pending, like the real cameras."""
+
+    stopping = False
+
+    def setup(self) -> AdapterMetadata:
+        if self.stopping:
+            raise CameraStartupCancelled
+        return super().setup()
+
+    def request_stop(self) -> None:
+        self.stopping = True
+
+    def teardown(self, *args: Any, **kwargs: Any) -> None:
+        super().teardown()
+        self.stopping = False
 
 
 def wait_for(condition: Any) -> None:
@@ -294,6 +316,34 @@ class CameraFeedTests(unittest.TestCase):
             return False
 
         wait_for(failed)
+
+    def test_camera_reopens_when_its_thread_ends_before_the_stop_request(self) -> None:
+        camera = StopKeepingCamera()
+        feed = CameraFeed(camera)
+        feed.start()
+        thread, stop = feed._thread, feed._stop
+        assert thread is not None
+        signal = stop.set
+
+        def signal_then_let_the_thread_finish() -> None:
+            signal()
+            thread.join(0.3)
+
+        with patch.object(stop, "set", signal_then_let_the_thread_finish):
+            feed.stop()
+        feed.start()
+        self.addCleanup(feed.stop)
+        wait_for(lambda: feed.latest() is not None)
+
+    def test_camera_reopens_after_a_failed_start(self) -> None:
+        camera = StopKeepingCamera(fail_setup=True)
+        feed = CameraFeed(camera)
+        with self.assertRaisesRegex(RuntimeError, "camera busy"):
+            feed.start()
+        camera.fail_setup = False
+        feed.start()
+        self.addCleanup(feed.stop)
+        wait_for(lambda: feed.latest() is not None)
 
     def test_presenter_input_opens_and_closes_both(self) -> None:
         screen = Mock(width=WIDTH, height=HEIGHT, fps=30, device=None)

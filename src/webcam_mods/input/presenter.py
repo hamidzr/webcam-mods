@@ -27,6 +27,7 @@ class CameraFeed:
         self._frame: Frame | None = None
         self._error: BaseException | None = None
         self._stop = threading.Event()
+        self._closing = False
         self._thread: threading.Thread | None = None
 
     def start(self) -> None:
@@ -36,6 +37,7 @@ class CameraFeed:
         self._stop = threading.Event()
         with self._lock:
             self._frame, self._error = None, None
+            self._closing = False
         ready = threading.Event()
         self._thread = threading.Thread(
             target=self._run,
@@ -66,6 +68,8 @@ class CameraFeed:
                 with self._lock:
                     self._error = error
         finally:
+            with self._lock:
+                self._closing = True
             try:
                 self.camera.teardown()
             except Exception as error:
@@ -88,8 +92,12 @@ class CameraFeed:
         thread, self._thread = self._thread, None
         if thread is None:
             return
-        self._stop.set()
-        self.camera.request_stop()
+        with self._lock:
+            self._stop.set()
+            # a camera keeps a stop until teardown, so one sent after its last teardown
+            # would cancel the next start
+            if not self._closing:
+                self.camera.request_stop()
         thread.join(_STOP_SECONDS)
         if thread.is_alive():
             raise WorkerShutdownTimeout("presenter camera is still stopping")
