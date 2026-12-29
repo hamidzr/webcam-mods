@@ -1,0 +1,5 @@
+You now get a minute to answer the first macOS camera prompt. Before, the webcam_mods command quit after 10 seconds.
+If the camera is busy, sends no picture or can't use the size you asked for, webcam_mods gives one clear message instead of a long crash report.
+If a model can't be downloaded, webcam_mods stops and tells you what to do. Before, it kept sending an error picture and repeating the same message.
+Stopping webcam_mods while the camera is still starting now ends it cleanly.
+Background blur, color, image and spotlight use less CPU: about 35 to 60 percent less in our tests at 720p, depending on the effect.

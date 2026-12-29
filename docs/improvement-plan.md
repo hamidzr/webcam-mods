@@ -25,8 +25,9 @@ checksum still refetched on every frame (4d2c1ff); stopping during the permissio
 prompt was reported as a failure, a stop just before camera setup was lost, and the
 one-line error dropped cleanup notes and the traceback (d22f708).
 
-Needs a hand test on a real Mac: the first camera permission prompt, answered after
-more than 10 seconds; a camera held by another app; `bg-blur` in a call.
+Hand test: `bg-blur` ran with a real camera on 2026-12-28 and worked. Not recorded
+separately: the first camera permission prompt, answered after more than 10 seconds,
+and a camera held by another app.
 
 Below the cutline:
 
