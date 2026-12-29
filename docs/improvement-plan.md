@@ -28,7 +28,11 @@ one-line error dropped cleanup notes and the traceback (d22f708).
 Release review for 0.4.2, all taken: the one-line error was still preceded by a full
 traceback on stderr, which the tests did not see; an OpenCV camera lost a stop that
 came just before setup; a stop at the very end of the permission wait was reported as
-an unanswered prompt.
+an unanswered prompt. A second review found that pausing with the presenter camera
+could leave a stop behind, so resuming stayed on the loading picture; fixed.
+
+Left, low: `FrameProducer.close()` can do the same to a camera object that a Python
+caller reuses. The CLI, menu app and scripts open a new one for every run.
 
 Hand test: `bg-blur` ran with a real camera on 2026-12-28 and worked. Not recorded
 separately: the first camera permission prompt, answered after more than 10 seconds,
