@@ -25,8 +25,8 @@ Launch Webcam Mods to open its resizable main window. Choose a camera and
 background effect, optionally enable face tracking, then adjust brightness and
 press Start camera. Settings and saved profiles live beside the video preview in wide windows,
 and below it in narrow windows.
-The menu bar contains status, Start/Stop, Pause video, Profile, Open window and
-Quit; Open window or reopening the app brings back the same window. Profile lists
+The menu bar contains status, Start/Stop, Pause video, Profile, Open window,
+the update check and Quit; Open window or reopening the app brings back the same window. Profile lists
 saved profiles. Choosing one applies it at once, replacing unsaved edits in the
 window; a running camera restarts by itself when the profile changes camera or
 output shape.
@@ -305,6 +305,19 @@ Quit sends a graceful helper shutdown. If native processing blocks beyond bounde
 waits, the app terminates its managed helper. A worker timeout prevents another
 session from starting in that helper; quit and reopen the app. No camera frames
 or telemetry are sent to a service by the control interface.
+
+### Update check
+
+The app looks for a newer release at launch and about once a day while it runs.
+It reads the version in the
+[Homebrew cask](https://github.com/latentbyte/homebrew-tap/blob/HEAD/Casks/webcam-mods-app.rb)
+from GitHub, without cookies, an identifier or the installed version. A newer
+release shows in the window and the menu bar with the command for this install:
+`brew upgrade` for Homebrew, `git pull && just menu-install` for a source build.
+Nothing is downloaded or installed by the app. The menu bar shows the last result.
+Failed checks are logged on stderr and retried at the next launch or daily run.
+Turn off **Check for updates daily** in the menu bar to stop the requests. The CLI
+does not check for updates.
 
 ## CLI profiles
 

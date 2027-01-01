@@ -105,4 +105,5 @@ formula's `/opt/homebrew/opt/webcam-mods/libexec/bin/python`.
 3. Upload the zip to a `webcam-mods-vX.Y.Z` release on `latentbyte/homebrew-tap`.
 4. `just brew-formula X.Y.Z > ../homebrew-tap/Formula/webcam-mods.rb` and
    `just brew-cask X.Y.Z dist/release/webcam-mods-app-X.Y.Z.zip > ../homebrew-tap/Casks/webcam-mods-app.rb`,
-   then commit and push the tap.
+   then commit and push the tap. The menu app's update check reads this cask, so
+   users see the release once it is pushed.

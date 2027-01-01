@@ -4,6 +4,7 @@ Webcam Mods processes uint8 BGR frames in Python. Entrypoints are the Typer CLI
 `webcam_mods`, `python -m webcam_mods`, and the local JSONL helper
 `python -m webcam_mods.control`. An optional SwiftUI MenuBarExtra app owns the
 helper process and controls one session. No network listener is opened.
+The app's only own request is a daily [update check](macos-menu.md#update-check).
 
 ## Run and frame flow
 

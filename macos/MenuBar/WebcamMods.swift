@@ -439,6 +439,129 @@ enum OBSReadiness {
     }
 }
 
+// asks the Homebrew tap for the newest release about once a day; never installs anything
+@MainActor
+final class UpdateChecker: ObservableObject {
+    // the cask is published last, so its version is installable by every route
+    static let source = URL(string: "https://raw.githubusercontent.com/latentbyte/homebrew-tap/HEAD/Casks/webcam-mods-app.rb")!
+    static let day: TimeInterval = 24 * 60 * 60
+    private static let enabledKey = "updateCheckEnabled", checkedKey = "updateCheckedAt", latestKey = "updateLatestVersion"
+
+    let current: String
+    let command: String
+    @Published private(set) var latest: String?
+    @Published private(set) var checkedAt: Date?
+    @Published private(set) var enabled: Bool
+    // nil keeps state in memory and never touches the network
+    private let defaults: UserDefaults?
+    private let fetch: () async throws -> Data
+    private var checking = false
+    private var scheduler: NSBackgroundActivityScheduler?
+
+    init(defaults: UserDefaults?, current: String, runtime: String, latest: String? = nil,
+         fetch: @escaping () async throws -> Data = UpdateChecker.download) {
+        self.defaults = defaults
+        self.current = current
+        self.fetch = fetch
+        command = Self.updateCommand(runtime: runtime)
+        enabled = defaults?.object(forKey: Self.enabledKey) as? Bool ?? true
+        checkedAt = defaults?.object(forKey: Self.checkedKey) as? Date
+        self.latest = latest ?? defaults?.string(forKey: Self.latestKey)
+    }
+
+    var available: String? {
+        guard enabled, let latest, Self.isNewer(latest, than: current) else { return nil }
+        return latest
+    }
+
+    var status: String {
+        guard enabled else { return "Update checks are off." }
+        guard let latest, let checkedAt else { return "Not checked for updates yet." }
+        return "Latest release \(latest), checked \(checkedAt.formatted(date: .abbreviated, time: .shortened))."
+    }
+
+    func setEnabled(_ on: Bool) {
+        enabled = on
+        defaults?.set(on, forKey: Self.enabledKey)
+        if on { Task { await check() } }
+    }
+
+    // at launch, then daily for an app left running; macOS picks an idle moment
+    func start() {
+        guard defaults != nil, scheduler == nil else { return }
+        let activity = NSBackgroundActivityScheduler(identifier: "com.latentbyte.webcammods.update-check")
+        activity.repeats = true
+        activity.interval = Self.day
+        activity.schedule { [weak self] done in
+            Task { @MainActor in
+                await self?.check()
+                done(.finished)
+            }
+        }
+        scheduler = activity
+        Task { await check() }
+    }
+
+    // a failed check stays quiet and is retried at the next launch or daily run
+    func check(now: Date = Date()) async {
+        guard let defaults, enabled, !checking, Self.due(checkedAt, now: now) else { return }
+        checking = true
+        defer { checking = false }
+        do {
+            guard let version = Self.version(inCask: try await fetch()) else {
+                throw URLError(.cannotParseResponse)
+            }
+            latest = version
+            checkedAt = now
+            defaults.set(version, forKey: Self.latestKey)
+            defaults.set(now, forKey: Self.checkedKey)
+        } catch {
+            FileHandle.standardError.write(Data("Update check failed: \(error.localizedDescription)\n".utf8))
+        }
+    }
+
+    // the daily run may come a little early; a clock set back must not stop checks
+    static func due(_ last: Date?, now: Date) -> Bool {
+        last.map { abs(now.timeIntervalSince($0)) >= day * 0.8 } ?? true
+    }
+
+    static func version(inCask data: Data) -> String? {
+        guard data.count <= 65_536, let text = String(data: data, encoding: .utf8),
+              let line = text.range(of: #"(?m)^\s*version "[0-9]+(\.[0-9]+){1,3}"\s*$"#, options: .regularExpression) else { return nil }
+        return text[line].split(separator: "\"").dropFirst().first.map(String.init)
+    }
+
+    static func isNewer(_ candidate: String, than current: String) -> Bool {
+        func parts(_ version: String) -> [Int]? {
+            let numbers = version.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
+            return numbers.contains(nil) ? nil : numbers.compactMap { $0 }
+        }
+        guard let new = parts(candidate), let old = parts(current) else { return false }
+        for index in 0..<max(new.count, old.count) {
+            let left = index < new.count ? new[index] : 0, right = index < old.count ? old[index] : 0
+            if left != right { return left > right }
+        }
+        return false
+    }
+
+    static func updateCommand(runtime: String) -> String {
+        SessionModel.isHomebrew(runtime: runtime)
+            ? "brew update && brew upgrade latentbyte/tap/webcam-mods latentbyte/tap/webcam-mods-app"
+            : "git pull && just menu-install"
+    }
+
+    private static func download() async throws -> Data {
+        // no cookies, cache or version details leave with the request
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.finishTasksAndInvalidate() }
+        var request = URLRequest(url: source)
+        request.setValue("webcam-mods", forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await session.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return data
+    }
+}
+
 @MainActor
 final class SessionModel: ObservableObject {
     static weak var current: SessionModel?
@@ -533,8 +656,11 @@ final class SessionModel: ObservableObject {
     private var liveUpdateQueued = false
     private var restartAfterStop = false
     private var startAfterInventory = false
+    let updates: UpdateChecker
 
-    init() {
+    init(updates: UpdateChecker? = nil) {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        self.updates = updates ?? UpdateChecker(defaults: Self.snapshotMode ? nil : .standard, current: version, runtime: (try? Self.bundledRuntime()) ?? "")
         Self.current = self
         guard !Self.snapshotMode else { return }
         displays = Display.connected()
@@ -934,10 +1060,19 @@ final class SessionModel: ObservableObject {
     var buildDate: String { Bundle.main.object(forInfoDictionaryKey: "BuildDate") as? String ?? "unknown" }
 
     // Homebrew cask runs the formula's runtime; source builds reference the uv tool
-    static func reinstallHint(runtime: String) -> String {
+    static func isHomebrew(runtime: String) -> Bool {
         runtime.contains("/Cellar/") || runtime.hasPrefix("/opt/homebrew/") || runtime.hasPrefix("/usr/local/")
+    }
+    static func reinstallHint(runtime: String) -> String {
+        isHomebrew(runtime: runtime)
             ? "Run brew reinstall latentbyte/tap/webcam-mods"
             : "Run just install from the webcam-mods checkout, then rebuild the menu app"
+    }
+
+    private static func bundledRuntime() throws -> String? {
+        try Bundle.main.url(forResource: "backend-python", withExtension: "txt").map {
+            try String(contentsOf: $0, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
     }
 
     func connect() {
@@ -945,10 +1080,9 @@ final class SessionModel: ObservableObject {
         workerGeneration += 1
         let generation = workerGeneration
         do {
-            guard let runtimeURL = Bundle.main.url(forResource: "backend-python", withExtension: "txt") else {
+            guard let runtime = try Self.bundledRuntime() else {
                 throw failure("Python runtime missing. Rebuild app with macos/build-menu-app.sh.")
             }
-            let runtime = try String(contentsOf: runtimeURL, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
             let reinstall = Self.reinstallHint(runtime: runtime)
             guard FileManager.default.isExecutableFile(atPath: runtime) else {
                 throw failure("Python runtime unavailable. \(reinstall), then reopen the app.")
@@ -1085,8 +1219,8 @@ final class SessionModel: ObservableObject {
         // accessory windows never activate the app or take focus from the user
         NSApplication.shared.setActivationPolicy(.accessory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        func render(_ name: String, width: CGFloat, height: CGFloat, _ configure: (SessionModel) -> Void) throws {
-            let model = SessionModel()
+        func render(_ name: String, width: CGFloat, height: CGFloat, updates: UpdateChecker? = nil, _ configure: (SessionModel) -> Void) throws {
+            let model = SessionModel(updates: updates)
             model.connected = true
             model.backendVersion = "snapshot"
             model.cameras = [Camera(index: 0, name: "FaceTime HD Camera", id: "snapshot-camera")]
@@ -1122,6 +1256,10 @@ final class SessionModel: ObservableObject {
         try render("desktop-output", width: 1100, height: 720) { model in
             model.config.effect = "blur"
             running(model, view: "output")
+        }
+        for (name, width, height) in [("desktop-update", 1100.0, 720.0), ("narrow-update", 440.0, 900.0)] {
+            let updates = UpdateChecker(defaults: nil, current: "0.4.2", runtime: "/opt/homebrew/opt/webcam-mods/libexec/bin/python", latest: "0.5.0")
+            try render(name, width: width, height: height, updates: updates) { model in running(model, view: "output") }
         }
         try render("narrow-loop", width: 440, height: 900) { model in
             running(model, view: "output")
@@ -1741,8 +1879,54 @@ final class SessionModel: ObservableObject {
         model.state = "idle"
         try pipe.fileHandleForWriting.close()
         try pipe.fileHandleForReading.close()
+        try updateSelfTest(check)
         try helperSelfTest()
-        print("Native model self-test passed (JSONL, profiles, backgrounds, camera identity, preview lifecycle/cadence/views/guides, OBS readiness, live updates, stats, orientation, compare, color, spotlight, looks, pause, menu profiles, background color, green screen, overlays, screen source, presenter, snapshot, record loop, touch-up, denoise, eye contact, reactions, makeup, camera hardware, desk view).")
+        print("Native model self-test passed (JSONL, profiles, backgrounds, camera identity, preview lifecycle/cadence/views/guides, OBS readiness, live updates, stats, orientation, compare, color, spotlight, looks, pause, menu profiles, background color, green screen, overlays, screen source, presenter, snapshot, record loop, touch-up, denoise, eye contact, reactions, makeup, camera hardware, desk view, update check).")
+    }
+
+    private static func updateSelfTest(_ check: (Bool, String) throws -> Void) throws {
+        let cask = Data("cask \"webcam-mods-app\" do\n  version \"0.10.0\"\n  sha256 \"abc\"\nend\n".utf8)
+        try check(UpdateChecker.version(inCask: cask) == "0.10.0", "Cask version parsing")
+        try check(UpdateChecker.version(inCask: Data("404: Not Found".utf8)) == nil, "Cask without a version is refused")
+        try check(UpdateChecker.version(inCask: Data("  version \"1.0; rm\"\n".utf8)) == nil, "Malformed version is refused")
+        try check(UpdateChecker.isNewer("0.10.0", than: "0.4.2") && UpdateChecker.isNewer("0.4.2.1", than: "0.4.2"), "Newer release detected")
+        try check(!UpdateChecker.isNewer("0.4.2", than: "0.4.2") && !UpdateChecker.isNewer("0.4.0", than: "0.4.2"), "Same or older release is quiet")
+        try check(!UpdateChecker.isNewer("0.5.0", than: "unknown"), "Unknown build is quiet")
+        let brew = "/opt/homebrew/opt/webcam-mods/libexec/bin/python", source = "/Users/test/.local/share/uv/tools/webcam-mods/bin/python"
+        try check(UpdateChecker.updateCommand(runtime: brew).contains("brew upgrade"), "Homebrew update command")
+        try check(UpdateChecker.updateCommand(runtime: source).contains("just menu-install"), "Source update command")
+
+        let suite = "webcam-mods-self-test-\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suite) else { throw NSError(domain: "WebcamModsSelfTest", code: 1) }
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var requests = 0, reply: Data? = nil
+        func checker() -> UpdateChecker {
+            UpdateChecker(defaults: defaults, current: "0.4.2", runtime: source) {
+                requests += 1
+                guard let reply else { throw URLError(.notConnectedToInternet) }
+                return reply
+            }
+        }
+        func run(_ work: @escaping @MainActor () async -> Void) {
+            var done = false
+            Task { @MainActor in await work(); done = true }
+            while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+        }
+        let now = Date(), updates = checker()
+        run { await updates.check(now: now) }
+        try check(requests == 1 && updates.available == nil && updates.checkedAt == nil, "Offline check stays quiet and is retried")
+        reply = cask
+        run { await updates.check(now: now) }
+        try check(requests == 2 && updates.available == "0.10.0", "Update offered")
+        run { await updates.check(now: now.addingTimeInterval(3600)) }
+        try check(requests == 2, "At most one successful check a day")
+        let relaunched = checker()
+        try check(relaunched.available == "0.10.0", "Update notice survives a relaunch")
+        run { await relaunched.check(now: now.addingTimeInterval(UpdateChecker.day)) }
+        try check(requests == 3, "Checks again the next day")
+        relaunched.setEnabled(false)
+        run { await relaunched.check(now: now.addingTimeInterval(3 * UpdateChecker.day)) }
+        try check(requests == 3 && relaunched.available == nil && !checker().enabled, "Off switch stops requests and is remembered")
     }
 
     private static func helperSelfTest() throws {
@@ -2031,6 +2215,45 @@ final class SessionModel: ObservableObject {
     }
 }
 
+struct UpdateNotice: View {
+    @ObservedObject var updates: UpdateChecker
+    @State private var copied = false
+
+    var body: some View {
+        if let version = updates.available {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Label("Update available: \(version)", systemImage: "arrow.down.circle").foregroundStyle(.blue)
+                    Spacer()
+                    Button(copied ? "Copied" : "Copy command") {
+                        NSPasteboard.general.clearContents()
+                        copied = NSPasteboard.general.setString(updates.command, forType: .string)
+                    }
+                }
+                Text(updates.command).font(.caption.monospaced()).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(updates.command.hasPrefix("brew")
+                     ? "Run it in Terminal, then quit and reopen the app."
+                     : "Run it in your webcam-mods checkout, then quit and reopen the app.")
+                    .foregroundStyle(.secondary)
+            }.font(.caption)
+        }
+    }
+}
+
+struct UpdateMenuItems: View {
+    @ObservedObject var updates: UpdateChecker
+    let open: () -> Void
+
+    var body: some View {
+        if let version = updates.available {
+            Button("Update available: \(version)...", action: open)
+        }
+        Toggle("Check for updates daily", isOn: Binding(get: { updates.enabled }, set: updates.setEnabled))
+        Text(updates.status)
+    }
+}
+
 struct ControlPanel: View {
     @ObservedObject var model: SessionModel
     @State private var advanced = false
@@ -2069,6 +2292,7 @@ struct ControlPanel: View {
                     Button("Details") { showError = true }
                 }
             }
+            UpdateNotice(updates: model.updates)
             if let warning = model.profileWarning {
                 Label(warning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange).lineLimit(4).help(warning)
             }
@@ -2904,6 +3128,8 @@ struct WebcamModsApp: App {
             }
             Button("Open window") { delegate.showControls() }.keyboardShortcut("o")
             Divider()
+            UpdateMenuItems(updates: model.updates) { delegate.showControls() }
+            Divider()
             Button("Quit Webcam Mods", action: model.quit).keyboardShortcut("q")
         }
     }
@@ -2941,6 +3167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showControls()
         schedulePreview()
         PauseHotKey.register()
+        SessionModel.current?.updates.start()
     }
 
     private func schedulePreview() {
