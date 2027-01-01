@@ -1351,7 +1351,7 @@ source = { git = "https://github.com/hamidzr/python-v4l2.git#443d42ce8e21fdf60bf
 
 [[package]]
 name = "webcam-mods"
-version = "0.4.2"
+version = "0.4.3"
 source = { editable = "." }
 dependencies = [
     { name = "loguru" },

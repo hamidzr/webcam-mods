@@ -1,0 +1,2 @@
+The menu bar app now tells you when a newer release is out and shows the command to update. It never installs anything itself.
+It checks at launch and about once a day. You can turn the check off from the menu bar.
